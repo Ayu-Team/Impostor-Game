@@ -100,6 +100,14 @@ Un seul processus Node sert le client compilé dans `dist/` et les connexions So
 - **Même Wi-Fi** — ouvrez sur chaque appareil l’adresse réseau de l’ordinateur qui exécute `npm start`, par exemple `http://192.168.1.20:3000`. Le bouton **Inviter** génère un lien et un QR code à partir de cette adresse. Le code du salon seul ne permet pas de trouver un autre serveur.
 - **Internet** — utilisez un hébergement Node avec HTTPS et prise en charge des WebSockets. Déployez une seule instance. Les salons et scores sont en mémoire et disparaissent au redémarrage du serveur.
 
+### Déploiement sur Render
+
+Chaque push sur `main` lance [GitHub Actions](https://github.com/wathan0210-maker/Impostor-Game/actions/workflows/render.yml). Après les tests et la compilation, le workflow demande à Render de déployer le commit vérifié. Un nouveau push remplace une vérification encore en cours. Un succès dans Actions indique que Render a accepté la demande. La mise en ligne se termine ensuite sur Render.
+
+Le secret de dépôt `RENDER_DEPLOY_HOOK_URL` contient le lien privé du service. En cas de renouvellement, remplacez sa valeur dans les secrets GitHub Actions. Ne publiez jamais ce lien dans le dépôt.
+
+**Attention aux parties en cours.** Un déploiement remplace le processus du jeu. Les salons et scores en mémoire sont alors perdus.
+
 ## Ajouter des mots
 
 Les mots sont dans `public/data/mots.json`, classés par catégorie :
