@@ -107,6 +107,11 @@ export function Rules() {
           'Tout le monde reçoit le même mot, sauf l’imposteur. Il reçoit un mot proche ou aucun mot. Garde ta carte secrète !',
         ],
         [
+          Eye,
+          'Mister White',
+          'Il ne reçoit aucun mot. Il peut remplacer l’imposteur ou jouer en plus à partir de quatre joueurs.',
+        ],
+        [
           Lightbulb,
           'Donne un seul indice',
           'Choisis un mot qui prouve que tu connais le secret sans le dévoiler. Écoute les autres et repère qui bluffe.',
@@ -124,7 +129,7 @@ export function Rules() {
         [
           Trophy,
           'Gagne la manche',
-          'À deux survivants, l’imposteur gagne. S’il est démasqué, il a une dernière chance de deviner le mot. S’il échoue, tous les innocents gagnent.',
+          'Chaque intrus éliminé a un essai pour deviner le mot et gagner. Si tous les intrus échouent, le groupe gagne. À deux survivants, les intrus encore en jeu gagnent.',
         ],
       ].map(([Icon, title, desc]) => (
         <div key={String(title)}>
@@ -161,12 +166,12 @@ export function Options({
   settings: s,
   change,
   online,
-  categories,
+  capacity,
 }: {
   settings: Settings
   change: (s: Settings) => void
   online: boolean
-  categories: string[]
+  capacity: number
 }) {
   const set = (val: Partial<Settings>) => change({ ...s, ...val })
   const times = (key: 'seconds' | 'poll', list: number[]) => (
@@ -183,8 +188,29 @@ export function Options({
         <Choice
           options={['Mot proche', 'Sans mot']}
           index={+!s.near}
-          select={(i) => set({ near: !i })}
+          select={(i) => set({ near: !i, white: false })}
         />
+      </div>
+      <div className="roleOption">
+        {s.near ? (
+          <label className="include">
+            <input
+              type="checkbox"
+              checked={s.white}
+              disabled={capacity < 4}
+              onChange={() => set({ white: !s.white })}
+            />{' '}
+            Ajouter Mister White
+          </label>
+        ) : (
+          <strong>Mister White seul</strong>
+        )}
+        <p>
+          {s.near
+            ? 'Dès 4 joueurs, un second intrus joue sans mot.'
+            : 'À la place de l’imposteur, un joueur ne reçoit aucun mot.'}{' '}
+          Une fois éliminé, il peut gagner en devinant le mot du groupe.
+        </p>
       </div>
       {online && (
         <div>
@@ -210,31 +236,6 @@ export function Options({
           {online && <div>Durée du vote{times('poll', [30, 45, 60, 90])}</div>}
         </>
       )}
-      <div>
-        Catégories
-        <div className="chips">
-          {categories.map((name) => {
-            const active = s.categories.includes(name)
-            return (
-              <button
-                key={name}
-                disabled={active && s.categories.length === 1}
-                aria-pressed={active}
-                onClick={() =>
-                  set({
-                    categories: active
-                      ? s.categories.filter((c) => c !== name)
-                      : [...s.categories, name],
-                  })
-                }
-              >
-                {active && <Check size={14} />}
-                {name}
-              </button>
-            )
-          })}
-        </div>
-      </div>
       <div>
         Scores
         <Choice

@@ -810,3 +810,192 @@ summary {
     transition: none !important;
   }
 }
+/* Options de tirage */
+.textBtn {
+  background: transparent;
+  box-shadow: none;
+  padding: 2px 0;
+  border: none;
+  color: var(--yellow);
+  font-size: 0.87rem;
+  min-height: 34px;
+}
+.custom {
+  background: #1b1039;
+  border: 1px solid #aa8bea50;
+  border-radius: 20px;
+  padding: 15px;
+  gap: 12px;
+}
+.custom p,
+.optionsFooter p {
+  font-size: 0.87rem;
+  line-height: 1.35;
+  color: #d4c6ec;
+}
+.custom .pairError {
+  color: #ffa8af;
+}
+.pairFields,
+.pairLine {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 9px;
+}
+.pairFields > svg,
+.pairLine > svg {
+  color: #b599ee;
+}
+.pairFields > svg {
+  margin-top: 27px;
+}
+.pairFields label,
+.pairLine {
+  font-size: 0.9rem;
+}
+.pairFields input {
+  margin-top: 5px;
+  font-size: 16px;
+  background: #302050;
+  padding: 11px 9px;
+}
+.addPair {
+  background: #7042c4;
+  min-height: 43px;
+  box-shadow: none;
+}
+.include {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+.include input {
+  margin: 0;
+  width: 19px;
+  height: 19px;
+  accent-color: var(--yellow);
+  flex-shrink: 0;
+}
+.pairList {
+  max-height: 168px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.pairLine {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
+  border-top: 1px solid #c7a6fd33;
+  padding: 5px 0;
+}
+.pairLine button {
+  padding: 7px;
+  min-height: 34px;
+  border: 0;
+  box-shadow: none;
+  background: #462654;
+  color: #ffd2df;
+  border-radius: 11px;
+}
+.optionsFooter {
+  position: sticky;
+  bottom: -1px;
+  background: linear-gradient(transparent, #261548 14%);
+  padding: 16px 0 14px;
+  display: grid;
+  gap: 8px;
+  text-align: center;
+  margin-top: -10px;
+}
+.optionsFooter p {
+  color: #ffe997;
+  font-weight: 900;
+}
+@media (max-width: 450px) {
+  dialog .panel {
+    padding: 17px;
+  }
+  dialog h2 {
+    font-size: 1.78rem;
+  }
+  dialog .choice button {
+    padding: 5px 2px;
+    font-size: 0.89rem;
+  }
+  .custom {
+    padding: 12px;
+  }
+  .pairFields {
+    gap: 6px;
+  }
+}
+.chips {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.chips button {
+  padding: 7px 4px;
+  gap: 4px;
+}
+dialog {
+  overflow-anchor: none;
+  scroll-padding-bottom: 114px;
+}
+.custom form {
+  scroll-margin-bottom: 120px;
+}
+.directory p,
+.roleOption p {
+  font-size: 0.9rem;
+}
+.roleOption {
+  border-radius: 16px;
+  background: #1a0d385e;
+  padding: 14px;
+}
+.roleOption p {
+  margin-top: 7px;
+}
+.roomList {
+  max-height: 210px;
+  overflow: auto;
+  padding: 3px;
+}
+.roomItem {
+  font-size: 0.92rem;
+  justify-content: space-between;
+  text-align: left;
+  background: #21113f;
+  padding: 10px 12px;
+  box-shadow: none;
+}
+.roomItem .grow {
+  min-width: 0;
+}
+.roomItem .grow span {
+  display: block;
+  color: var(--lilac);
+  font-size: 0.84rem;
+}
+.roomItem > svg,
+.away {
+  color: var(--yellow);
+}
+.ban {
+  padding: 9px;
+  background: #4d264d;
+  color: #ffafba;
+  border: 0;
+  border-radius: 12px;
+  box-shadow: none;
+  min-height: 36px;
+}
+.away {
+  padding-bottom: 14px;
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+.away svg {
+  vertical-align: middle;
+}

@@ -15,7 +15,7 @@ import {
   LogIn,
   Copy,
   Share2,
-  Crown,
+  Shield,
   WifiOff,
   ChevronRight,
   Clock3,
@@ -24,10 +24,19 @@ import '@fontsource/lilita-one/latin-400.css'
 import '@fontsource/nunito/latin-700.css'
 import '@fontsource/nunito/latin-900.css'
 import './style.css'
-import { defaults, validProfile, normalize, type Book, type Profile } from '../shared/game'
-import { useGame } from './useGame'
+import {
+  defaults,
+  validProfile,
+  normalize,
+  type Book,
+  type Profile,
+  type Player,
+} from '../shared/game'
+import { useGame, useRooms } from './useGame'
 import { Round } from './Round'
-import { Avatar, Choice, Identity, Modal, Options, Person, Rules } from './ui'
+import { Avatar, Choice, Identity, Modal, Rules } from './ui'
+import { Directory, Roster, ConfirmBan, Waiting, Away } from './Salon'
+import { GameOptions } from './GameOptions'
 
 const invite = new URLSearchParams(location.search).get('salon')?.toUpperCase().slice(0, 5) ?? ''
 const initial: Profile = JSON.parse(localStorage.getItem('profil') || 'null') ?? {
@@ -60,12 +69,19 @@ function App({ book }: { book: Book }) {
   const [mute, silence] = useState(localStorage.getItem('mute') === 'yes')
   const [names, setNames] = useState([initial.name, '', ''])
   const [settings, configure] = useState(defaults(book))
-  const [draft, setDraft] = useState(settings)
+  const [capacity, limit] = useState(8)
+  const [target, selectPlayer] = useState<Player>()
+  function ban(p: Player) {
+    selectPlayer(p)
+    open('ban')
+  }
   const [join, mode] = useState(!!invite)
   const [password, secret] = useState(''),
     [code, setCode] = useState(invite)
   const {
     view: v,
+    recent,
+    returnToRoom,
     run,
     leave,
     connect,
@@ -77,6 +93,7 @@ function App({ book }: { book: Book }) {
   } = useGame(book)
   const home = !v && screen === 'home',
     online = v ? !!v.code : screen === 'online'
+  const directory = useRooms(screen === 'online' && join && !v && !status)
   const close = () => open('')
   const url = location.origin + '/?salon=' + v?.code
   const host = v?.players[0].id === v?.me
@@ -85,9 +102,9 @@ function App({ book }: { book: Book }) {
     if (phase === 'end') play(true)
     if (phase === 'deal' || phase === 'vote' || phase === 'guess') play()
     close()
-  }, [phase, v?.code])
+  }, [phase, v?.code, v?.waiting])
   function quit() {
-    leave()
+    leave(true)
     close()
     navigate('home')
     secret('')
@@ -108,14 +125,22 @@ function App({ book }: { book: Book }) {
     return p
   }
   function options() {
-    setDraft(v?.code ? v.settings : settings)
     open('options')
   }
   const config = v?.code ? v.settings : settings
+  const customCount = v?.code ? v.customCount : settings.customPairs.length
   const configText = (
     <p className="sub">
-      {config.near ? 'Mot proche' : 'Sans mot'} · {config.timed ? config.seconds + ' s' : 'Libre'} ·{' '}
+      {config.white ? 'Imposteur + Mister White' : config.near ? 'Mot proche' : 'Mister White'} ·{' '}
+      {config.timed ? config.seconds + ' s' : 'Libre'} ·{' '}
       {online ? (config.written ? 'Écrit' : 'Vocal externe') : 'Oral'}
+      {customCount > 0 && (
+        <>
+          <br />
+          {config.categories.length ? 'Avec' : 'Uniquement'} {customCount}{' '}
+          {customCount === 1 ? 'paire personnalisée' : 'paires personnalisées'}
+        </>
+      )}
     </p>
   )
   const toolbar = (
@@ -142,6 +167,15 @@ function App({ book }: { book: Book }) {
         </button>
       )}
       <div className="row">
+        {host && v?.code && phase && (
+          <button
+            className="icon glass"
+            aria-label="Gérer les joueurs"
+            onClick={() => open('manage')}
+          >
+            <Shield />
+          </button>
+        )}
         <button
           className="icon glass"
           aria-label={mute ? 'Activer le son' : 'Couper le son'}
@@ -169,7 +203,7 @@ function App({ book }: { book: Book }) {
         <button
           className="icon"
           aria-label="Retirer un joueur"
-          disabled={names.length <= 3}
+          disabled={names.length <= (settings.white ? 4 : 3)}
           onClick={() => setNames(names.slice(0, -1))}
         >
           <Minus />
@@ -215,25 +249,63 @@ function App({ book }: { book: Book }) {
       </button>
     </div>
   )
+  function enterRoom(salon = code, pass = password) {
+    const p = save()
+    if (p)
+      connect({
+        profile: p,
+        password: pass,
+        capacity,
+        code: salon.trim().toUpperCase(),
+        mode: join ? 'join' : 'create',
+      })
+  }
   const remote = (
     <form
       className="stack"
       onSubmit={(e) => {
         e.preventDefault()
-        const p = save()
-        if (p)
-          connect({
-            profile: p,
-            password,
-            code: code.trim().toUpperCase(),
-            mode: join ? 'join' : 'create',
-          })
+        enterRoom()
       }}
     >
       <small>3 à 8 joueurs</small>
       <h2>Partie en ligne</h2>
-      <Choice options={['Créer un salon', 'Rejoindre']} index={+join} select={(i) => mode(!!i)} />
+      {recent && (
+        <button type="button" className="secondary" onClick={returnToRoom}>
+          Revenir au salon {recent.code}
+        </button>
+      )}
+      <Choice
+        options={['Créer un salon', 'Rejoindre']}
+        index={+join}
+        select={(i) => {
+          mode(!!i)
+          secret('')
+        }}
+      />
       <Identity profile={edit} update={update} />
+      {!join ? (
+        <div>
+          Nombre maximal de joueurs
+          <Choice
+            options={['3', '4', '5', '6', '7', '8']}
+            index={capacity - 3}
+            select={(i) => limit(i + 3)}
+          />
+        </div>
+      ) : (
+        <Directory
+          {...directory}
+          choose={(r) => {
+            setCode(r.code)
+            secret('')
+            if (!r.locked && edit.name.trim()) enterRoom(r.code, '')
+            else if (!edit.name.trim())
+              document.querySelector<HTMLInputElement>('[autocomplete=nickname]')?.focus()
+            else document.querySelector<HTMLInputElement>('input[type=password]')?.focus()
+          }}
+        />
+      )}
       {join && (
         <label>
           Code du salon
@@ -248,7 +320,12 @@ function App({ book }: { book: Book }) {
         </label>
       )}
       <label>
-        Mot de passe <span className="muted">(facultatif)</span>
+        Mot de passe{' '}
+        <span className="muted">
+          {join && directory.rooms?.some((r) => r.code === code && r.locked)
+            ? '(requis)'
+            : '(facultatif)'}
+        </span>
         <input
           type="password"
           autoComplete="off"
@@ -264,9 +341,13 @@ function App({ book }: { book: Book }) {
       </button>
     </form>
   )
+  const readyCount = v?.players.filter((p) => !p.away).length ?? 0
+  const required = config.white ? 4 : 3
   const lobby = v && (
     <div className="stack">
-      <small>Salon · {v.players.length} / 8 joueurs</small>
+      <small>
+        Salon · {v.players.length} / {v.capacity} joueurs
+      </small>
       <div className="row">
         <h2 className="code">{v.code}</h2>
         <button onClick={() => open('invite')}>
@@ -274,15 +355,7 @@ function App({ book }: { book: Book }) {
           Inviter
         </button>
       </div>
-      <div className="stack tight">
-        {v.players.map((p, i) => (
-          <Person p={p} key={p.id}>
-            {p.id === v.me && 'Toi'}
-            {i === 0 && <Crown className="gold" />}
-            {p.away && <WifiOff />}
-          </Person>
-        ))}
-      </div>
+      <Roster view={v} ban={ban} />
       {host && (
         <button onClick={options}>
           <SlidersHorizontal />
@@ -290,14 +363,16 @@ function App({ book }: { book: Book }) {
         </button>
       )}
       {configText}
-      {!host && <p>{config.categories.join(' · ')}</p>}
+      {!host && config.categories.length > 0 && <p>{config.categories.join(' · ')}</p>}
       {host ? (
         <button
           className="primary"
-          disabled={v.players.length < 3 || !!v.paused}
+          disabled={readyCount < required}
           onClick={() => run({ type: 'start' })}
         >
-          {v.players.length < 3 ? 'En attente de joueurs…' : 'Lancer la partie'}
+          {readyCount < required
+            ? 'En attente de joueurs · ' + readyCount + '/' + required
+            : 'Lancer la partie'}
         </button>
       ) : (
         <p>L’hôte lancera la partie.</p>
@@ -357,7 +432,10 @@ function App({ book }: { book: Book }) {
         </>
       ) : (
         <section className="panel" key={phase || v?.code || screen}>
-          {v?.round ? (
+          {v?.players.some((p) => p.away) && <Away v={v} offset={offset} />}
+          {v?.waiting ? (
+            <Waiting v={v} />
+          ) : v?.round ? (
             <Round v={v} run={run} offset={offset} />
           ) : v?.code ? (
             lobby
@@ -393,22 +471,17 @@ function App({ book }: { book: Book }) {
       )}
       {modal === 'options' && (
         <Modal title="Options de partie" close={close}>
-          <Options
-            settings={draft}
-            change={setDraft}
+          <GameOptions
+            capacity={v?.code ? v.capacity : names.length}
+            book={book}
+            initial={config}
             online={online}
-            categories={book.categories.map((c) => c.nom)}
-          />
-          <button
-            className="primary"
-            onClick={() => {
+            apply={(draft) => {
               if (v?.code) run({ type: 'settings', settings: draft })
               else configure(draft)
               close()
             }}
-          >
-            Appliquer
-          </button>
+          />
         </Modal>
       )}
       {modal === 'invite' && (
@@ -445,11 +518,19 @@ function App({ book }: { book: Book }) {
           </div>
         </Modal>
       )}
+      {modal === 'manage' && v && host && (
+        <Modal title="Gérer les joueurs" close={close}>
+          <Roster view={v} ban={ban} />
+        </Modal>
+      )}
+      {modal === 'ban' && target && v && host && <ConfirmBan p={target} run={run} close={close} />}
       {modal === 'leave' && (
         <Modal title="Quitter la partie ?" close={close}>
           <p>
             {phase && phase !== 'end'
-              ? 'La manche sera annulée pour tout le monde.'
+              ? v?.code
+                ? 'La manche continue si possible. Tu as 10 secondes pour reprendre ta place dans « Jouer en ligne ».'
+                : 'La partie locale sera perdue.'
               : 'Tu quitteras le salon et perdras ton score.'}
           </p>
           <button className="primary" onClick={quit}>
@@ -458,21 +539,16 @@ function App({ book }: { book: Book }) {
           <button onClick={close}>Rester</button>
         </Modal>
       )}
-      {(status || v?.paused) && (
+      {status && (
         <div className="overlay">
           <div className="panel center stack">
             <WifiOff size={48} />
-            <h2>{status || 'Partie en pause'}</h2>
-            {!status && (
-              <p>
-                {v?.players
-                  .filter((p) => p.away)
-                  .map((p) => p.name)
-                  .join(', ')}{' '}
-                · 30 secondes pour revenir.
-              </p>
-            )}
-            <button onClick={() => open('leave')}>Quitter</button>
+            <h2>{status}</h2>
+            <p>
+              Après 10 secondes d’absence, tu rejoindras la prochaine manche si une place reste
+              libre.
+            </p>
+            <button onClick={quit}>Annuler</button>
           </div>
         </div>
       )}

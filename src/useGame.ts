@@ -13,10 +13,52 @@ import {
   type Room,
   type Ticket,
   type View,
+  type Listing,
 } from '../shared/game'
+
+// Identifiant pseudonyme de ce navigateur, limité à l’origine du jeu.
+const device =
+  localStorage.getItem('imposteur.device') ??
+  Array.from(crypto.getRandomValues(new Uint32Array(4)), (x) =>
+    x.toString(16).padStart(8, '0'),
+  ).join('')
+localStorage.setItem('imposteur.device', device)
+
+export function useRooms(active: boolean) {
+  const [rooms, setRooms] = useState<Listing[] | null>(null)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    if (!active) return
+    setRooms(null)
+    setFailed(false)
+    const directory = io({ forceNew: true, auth: { device } })
+    function refresh() {
+      if (directory.connected) directory.emit('list')
+    }
+    directory.on('connect', refresh)
+    directory.on('rooms', (list: Listing[]) => {
+      setRooms(list)
+      setFailed(false)
+    })
+    directory.on('connect_error', () => setFailed(true))
+    const interval = setInterval(refresh, 4000)
+    return () => {
+      clearInterval(interval)
+      directory.disconnect()
+    }
+  }, [active])
+  return { rooms, failed }
+}
 
 type Local = { room: Room; game?: Game; last?: string }
 export function useGame(book: Book) {
+  const [recent, setRecent] = useState<Ticket>()
+  function returnToRoom() {
+    if (!recent) return
+    sessionStorage.setItem('ticket', JSON.stringify(recent))
+    setRecent(undefined)
+    connect()
+  }
   const [view, setView] = useState<View>()
   const local = useRef<Local | null>(null)
   const socket = useRef<Socket | null>(null)
@@ -31,14 +73,17 @@ export function useGame(book: Book) {
   }
   function connect(join?: Join) {
     socket.current?.disconnect()
-    const client = (socket.current = io({ autoConnect: false, timeout: 6000 }))
+    const client = (socket.current = io({ autoConnect: false, timeout: 6000, auth: { device } }))
     setStatus(join ? 'Connexion…' : 'Reconnexion…')
     client.on('connect', () => {
       const saved = sessionStorage.getItem('ticket')
       if (saved) client.emit('resume', JSON.parse(saved))
       else if (join) client.emit('enter', join)
     })
-    client.on('ticket', (t: Ticket) => sessionStorage.setItem('ticket', JSON.stringify(t)))
+    client.on('ticket', (t: Ticket) => {
+      setRecent(undefined)
+      sessionStorage.setItem('ticket', JSON.stringify(t))
+    })
     client.on('view', (v: View, time: number) => {
       setOffset(time - Date.now())
       setView(v)
@@ -51,12 +96,16 @@ export function useGame(book: Book) {
       }
       message(text)
     })
-    client.on('expired', () => {
+    client.on('banned', () => {
       leave()
-      message('Session expirée. Rejoins le salon avec son code.')
+      message('L’hôte t’a banni de ce salon.')
+    })
+    client.on('expired', (reason?: string) => {
+      leave()
+      message(reason || 'Session expirée. Rejoins le salon avec son code.')
     })
     client.on('disconnect', (reason) => {
-      if (reason !== 'io client disconnect') {
+      if (socket.current === client && reason !== 'io client disconnect') {
         setStatus('Reconnexion…')
         if (!client.active) client.connect()
       }
@@ -70,7 +119,11 @@ export function useGame(book: Book) {
     })
     client.connect()
   }
-  function leave() {
+  function leave(remember = false) {
+    if (remember && view?.code && view.round && view.round.phase !== 'end') {
+      const saved = sessionStorage.getItem('ticket')
+      if (saved) setRecent(JSON.parse(saved))
+    }
     if (socket.current?.connected) socket.current.emit('act', { type: 'leave' })
     socket.current?.disconnect()
     socket.current = null
@@ -92,7 +145,9 @@ export function useGame(book: Book) {
       color: (color + i) % 8,
       score: 0,
     }))
-    local.current = { room: { code: '', players, settings: { ...settings, written: false } } }
+    local.current = {
+      room: { code: '', capacity: 8, players, settings: { ...settings, written: false } },
+    }
     run({ type: 'start' })
   }
   function run(action: Action, actor?: string) {
@@ -123,6 +178,18 @@ export function useGame(book: Book) {
       socket.current?.disconnect()
     }
   }, [])
-  return { view, run, leave, connect, createLocal, status, offset, message, notice }
+  return {
+    recent,
+    returnToRoom,
+    view,
+    run,
+    leave,
+    connect,
+    createLocal,
+    status,
+    offset,
+    message,
+    notice,
+  }
 }
 export type Run = ReturnType<typeof useGame>['run']

@@ -59,7 +59,7 @@ function Deal({ v, run }: { v: View; run: Run }) {
         {open ? (
           <>
             <small>{v.card ? 'Ton mot' : 'Ton rôle'}</small>
-            <h2>{v.card || 'Imposteur'}</h2>
+            <h2>{v.card || 'Mister White'}</h2>
             <p>{v.card ? 'Garde-le pour toi.' : 'Bluffe pour passer inaperçu.'}</p>
           </>
         ) : (
@@ -135,7 +135,7 @@ export function Round({ v, run, offset }: { v: View; run: Run; offset: number })
     setInput('')
     setConfirm(false)
   }, [r.phase])
-  const player = (id: string) => players.find((p) => p.id === id)!
+  const player = (id: string) => [...players, ...r.former].find((p) => p.id === id)!
   const active = !code || r.alive.includes(me)
   const mine = !code || current(r) === me || !s.timed
   const majority = Math.floor(r.alive.length / 2) + 1
@@ -168,18 +168,31 @@ export function Round({ v, run, offset }: { v: View; run: Run; offset: number })
   if (r.phase === 'end') {
     const secret = v.reveal!,
       spy = player(secret.spy)
+    const winner =
+      r.winner === 'group'
+        ? 'Le groupe gagne !'
+        : r.winner === 'both'
+          ? 'Les deux intrus gagnent !'
+          : r.winner === 'white' || !s.near
+            ? 'Mister White gagne !'
+            : 'L’imposteur gagne !'
+    const enough = players.filter((p) => !p.away).length >= (s.white ? 4 : 3)
     return (
       <div className="stack center">
         <Trophy className="gold" size={48} />
-        <h2>{r.winner === 'group' ? 'Le groupe gagne !' : 'L’imposteur gagne !'}</h2>
+        <h2>{winner}</h2>
         <Avatar color={spy.color} size={72} />
-        <strong>{spy.name} était l’imposteur</strong>
+        <strong>
+          {spy.name} était {s.near ? 'l’imposteur' : 'Mister White'}
+        </strong>
+        {secret.white && <strong>{player(secret.white).name} était Mister White</strong>}
+        {!(me in r.gains!) && <p>Tu es dans le salon pour la prochaine manche.</p>}
         <div className="summary">
           <p>
             Mot du groupe <b>{secret.word}</b>
           </p>
           <p>
-            Imposteur <b>{secret.other || 'Sans mot'}</b>
+            {s.near ? 'Imposteur' : 'Mister White'} <b>{secret.other || 'Sans mot'}</b>
           </p>
           {r.guess && (
             <p>
@@ -193,7 +206,7 @@ export function Round({ v, run, offset }: { v: View; run: Run; offset: number })
               .sort((a, b) => b.score - a.score)
               .map((p) => (
                 <Person key={p.id} p={p}>
-                  <span className="gold">+{r.gains![p.id]}</span>
+                  <span className="gold">+{r.gains![p.id] ?? 0}</span>
                   {p.score} pts
                 </Person>
               ))}
@@ -201,7 +214,7 @@ export function Round({ v, run, offset }: { v: View; run: Run; offset: number })
         )}
         {players[0].id === me ? (
           <>
-            <button className="primary" onClick={() => run({ type: 'start' })}>
+            <button disabled={!enough} className="primary" onClick={() => run({ type: 'start' })}>
               <RotateCcw />
               Revanche
             </button>
@@ -219,7 +232,7 @@ export function Round({ v, run, offset }: { v: View; run: Run; offset: number })
     return (
       <div className="center stack">
         <Avatar color={player(r.exposed!).color} size={100} />
-        <small>Imposteur démasqué</small>
+        <small>{r.exposedWhite ? 'Mister White' : 'Imposteur'} démasqué</small>
         <h2>Dernière chance, {player(r.exposed!).name} !</h2>
         {!code || me === r.exposed ? (
           <>
@@ -227,7 +240,7 @@ export function Round({ v, run, offset }: { v: View; run: Run; offset: number })
             {submit('guess')}
           </>
         ) : (
-          <p>L’imposteur tente de deviner votre mot…</p>
+          <p>{player(r.exposed!).name} tente de deviner votre mot…</p>
         )}
       </div>
     )
@@ -274,7 +287,15 @@ export function Round({ v, run, offset }: { v: View; run: Run; offset: number })
       {r.tally && (
         <details className="summary">
           <summary>
-            {r.out ? player(r.out).name + ' est éliminé · innocent' : 'Personne n’est éliminé'}
+            {r.out
+              ? player(r.out).name +
+                ' est éliminé · ' +
+                (r.exposedWhite === undefined
+                  ? 'innocent'
+                  : r.exposedWhite
+                    ? 'Mister White'
+                    : 'imposteur')
+              : 'Personne n’est éliminé'}
           </summary>
           {Object.entries(r.tally).map(([id, n]) => (
             <p key={id}>
@@ -284,17 +305,23 @@ export function Round({ v, run, offset }: { v: View; run: Run; offset: number })
         </details>
       )}
       <div className="players">
-        {players.map((p) => (
-          <span
-            key={p.id}
-            className={
-              !r.alive.includes(p.id) ? 'out' : s.timed && p.id === current(r) ? 'playing' : ''
-            }
-          >
-            <Avatar size={36} color={p.color} />
-            {p.name}
-          </span>
-        ))}
+        {players
+          .filter((p) => !p.waiting)
+          .map((p) => (
+            <span
+              key={p.id}
+              className={
+                !r.alive.includes(p.id) || p.away
+                  ? 'out'
+                  : s.timed && p.id === current(r)
+                    ? 'playing'
+                    : ''
+              }
+            >
+              <Avatar size={36} color={p.color} />
+              {p.name}
+            </span>
+          ))}
       </div>
       {s.written ? (
         <>
@@ -362,7 +389,7 @@ export function Round({ v, run, offset }: { v: View; run: Run; offset: number })
       {code && active && (
         <details>
           <summary>Revoir ma carte</summary>
-          <strong>{v.card || 'Imposteur'}</strong>
+          <strong>{v.card || 'Mister White'}</strong>
         </details>
       )}
     </div>
