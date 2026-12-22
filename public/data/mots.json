@@ -1,0 +1,130 @@
+{
+  "categories": [
+    {
+      "nom": "Lieux",
+      "paires": [
+        ["plage", "piscine"],
+        ["école", "bibliothèque"],
+        ["forêt", "jungle"],
+        ["montagne", "volcan"],
+        ["gare", "aéroport"],
+        ["hôtel", "camping"],
+        ["cinéma", "théâtre"],
+        ["désert", "savane"],
+        ["musée", "château"],
+        ["village", "ville"],
+        ["cave", "grenier"],
+        ["boulangerie", "épicerie"],
+        ["stade", "gymnase"],
+        ["rivière", "lac"],
+        ["parc", "jardin"],
+        ["île", "presqu’île"]
+      ]
+    },
+    {
+      "nom": "Animaux",
+      "paires": [
+        ["chat", "tigre"],
+        ["loup", "chien"],
+        ["baleine", "dauphin"],
+        ["crocodile", "lézard"],
+        ["hibou", "aigle"],
+        ["papillon", "abeille"],
+        ["serpent", "ver"],
+        ["tortue", "escargot"],
+        ["cheval", "zèbre"],
+        ["ours", "panda"],
+        ["lama", "mouton"],
+        ["grenouille", "crapaud"],
+        ["canard", "cygne"],
+        ["poule", "dinde"],
+        ["pieuvre", "méduse"],
+        ["souris", "lapin"]
+      ]
+    },
+    {
+      "nom": "Cuisine",
+      "paires": [
+        ["pizza", "tarte"],
+        ["citron", "orange"],
+        ["hamburger", "sandwich"],
+        ["croissant", "brioche"],
+        ["gâteau", "crêpe"],
+        ["soupe", "purée"],
+        ["pêche", "abricot"],
+        ["chocolat", "caramel"],
+        ["café", "thé"],
+        ["lait", "yaourt"],
+        ["riz", "pâtes"],
+        ["gaufre", "beignet"],
+        ["concombre", "courgette"],
+        ["sel", "poivre"],
+        ["cerise", "fraise"],
+        ["glace", "sorbet"]
+      ]
+    },
+    {
+      "nom": "Objets",
+      "paires": [
+        ["stylo", "crayon"],
+        ["lampe", "bougie"],
+        ["téléphone", "tablette"],
+        ["montre", "réveil"],
+        ["vélo", "trottinette"],
+        ["avion", "hélicoptère"],
+        ["bateau", "sous-marin"],
+        ["canapé", "fauteuil"],
+        ["assiette", "bol"],
+        ["cuillère", "fourchette"],
+        ["drap", "couverture"],
+        ["écharpe", "cravate"],
+        ["valise", "sac"],
+        ["lunettes", "jumelles"],
+        ["casquette", "chapeau"],
+        ["bottes", "baskets"]
+      ]
+    },
+    {
+      "nom": "Loisirs",
+      "paires": [
+        ["football", "rugby"],
+        ["tennis", "badminton"],
+        ["ski", "snowboard"],
+        ["surf", "natation"],
+        ["guitare", "violon"],
+        ["piano", "accordéon"],
+        ["dessin", "peinture"],
+        ["lecture", "écriture"],
+        ["danse", "gymnastique"],
+        ["course", "marche"],
+        ["boxe", "karaté"],
+        ["pêche", "chasse"],
+        ["concert", "festival"],
+        ["puzzle", "lego"],
+        ["randonnée", "escalade"],
+        ["échecs", "dames"]
+      ]
+    },
+    {
+      "nom": "Métiers",
+      "paires": [
+        ["médecin", "infirmier"],
+        ["pompier", "policier"],
+        ["pilote", "astronaute"],
+        ["acteur", "chanteur"],
+        ["professeur", "directeur"],
+        ["boulanger", "pâtissier"],
+        ["journaliste", "écrivain"],
+        ["coiffeur", "maquilleur"],
+        ["footballeur", "arbitre"],
+        ["peintre", "sculpteur"],
+        ["maçon", "architecte"],
+        ["serveur", "cuisinier"],
+        ["jardinier", "agriculteur"],
+        ["livreur", "facteur"],
+        ["marin", "pêcheur"],
+        ["mécanicien", "ingénieur"]
+      ]
+    }
+  ]
+}

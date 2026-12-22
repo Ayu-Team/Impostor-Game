@@ -1,10 +1,10 @@
 # Jeu de l'imposteur
 
-Un jeu de mots et de bluff pour 3 à 8 joueurs, en ligne ou en local, développé avec **Godot 4** et **GDScript**.
+Un jeu de mots et de bluff pour 3 à 8 joueurs, en ligne ou en local, développé avec **React, TypeScript et Node.js**.
 
 Tout le monde reçoit le même mot secret, sauf l'imposteur. Donnez des indices, repérez celui qui improvise, puis votez.
 
-> **Statut : en développement.** Ce README décrit le jeu prévu. L'avancement réel est indiqué dans la [feuille de route](#feuille-de-route).
+![Les trois suspects du jeu](public/bureau.webp)
 
 ## Sommaire
 
@@ -31,17 +31,20 @@ Tout le monde reçoit le même mot secret, sauf l'imposteur. Donnez des indices,
 
 ### En ligne
 
-- Rooms de 3 à 8 joueurs, avec mot de passe facultatif
+- Salons de 3 à 8 joueurs, avec code à cinq caractères, lien et mot de passe facultatif
 - Profil avec pseudo et personnage dont on choisit la couleur
 - Indices par écrit dans le chat, ou à l'oral dans un vocal externe comme Discord
 - Reconnexion possible pendant 30 secondes après une coupure
 
-Le jeu n'intègre pas de chat vocal.
+L’hôte choisit les options et lance la manche. Les votes manquants à la fin du chrono comptent comme des abstentions. Le mode vocal utilise une application externe au choix du groupe.
+
+Une déconnexion met la manche en pause. Le joueur dispose de 30 secondes pour reprendre sa place dans le même onglet. Après ce délai ou en cas de départ volontaire, la manche en cours est annulée. Les joueurs restants conservent leurs scores. Si l’hôte part, le suivant reprend la main.
 
 ### En local
 
 - Un seul appareil, que les joueurs se passent pour découvrir leur mot
-- Indices et votes à l'oral
+- Indices et votes à l'oral. Confirmez la majorité à main levée puis saisissez le nombre de voix par suspect. Les voix non attribuées comptent comme des abstentions.
+- Après le chargement de la page, une partie locale se déroule entièrement dans le navigateur. Un rechargement efface la partie locale.
 
 ## Options de partie
 
@@ -73,35 +76,33 @@ Chaque valeur est réglable de 0 à 10.
 
 ## Lancer le projet
 
-### Prérequis
-
-- [Godot 4](https://godotengine.org/download), version standard
-- Git
-
-### Client
+Utilisez Git et **Node.js 22.13+** avec npm. Le projet a été testé avec Node.js 24.
 
 ```bash
-git clone <url-du-depot>
-cd <nom-du-depot>
+git clone https://github.com/wathan0210-maker/Impostor-Game.git
+cd Impostor-Game
+npm ci
+npm run dev
 ```
 
-Ouvrez ensuite Godot, importez le fichier `project.godot`, puis lancez le jeu avec **F5**.
+Ouvrez [le jeu](http://localhost:3000). Pour tester le mode en ligne sur une seule machine, ouvrez trois onglets indépendants, créez un salon dans le premier et rejoignez-le avec deux autres pseudos.
 
-### Serveur
-
-Le mode en ligne a besoin d'un serveur dédié. Il fait partie du même projet et se lance sans interface graphique :
+### Tests et production
 
 ```bash
-godot --headless --path . -- --server
+npm test
+npm run build
+npm start
 ```
 
-L'adresse et le port se règlent dans le fichier de configuration du dossier `data/`. Pour jouer par Internet, le port choisi doit être accessible depuis l'extérieur.
+Un seul processus Node sert le client compilé dans `dist/` et les connexions Socket.IO. Par défaut, la production écoute sur `0.0.0.0` au port `3000`. Les variables `HOST` et `PORT` permettent de changer ces valeurs.
 
-Le mode local fonctionne sans serveur.
+- **Même Wi-Fi** — ouvrez sur chaque appareil l’adresse réseau de l’ordinateur qui exécute `npm start`, par exemple `http://192.168.1.20:3000`. Le bouton **Inviter** génère un lien et un QR code à partir de cette adresse. Le code du salon seul ne permet pas de trouver un autre serveur.
+- **Internet** — utilisez un hébergement Node avec HTTPS et prise en charge des WebSockets. Déployez une seule instance. Les salons et scores sont en mémoire et disparaissent au redémarrage du serveur.
 
 ## Ajouter des mots
 
-Les mots sont dans `data/mots.json`, classés par catégorie :
+Les mots sont dans `public/data/mots.json`, classés par catégorie :
 
 ```json
 {
@@ -121,31 +122,24 @@ Une bonne paire réunit deux mots connus de tous, assez proches pour partager de
 
 ## Architecture
 
-```text
-autoload/     Réseau, profil, sons, changement de scène
-core/         Règles du jeu, sans interface ni réseau
-server/       Rooms, sessions et chronos
-scenes/       Un dossier par écran
-components/   Avatar, carte, chat, panneau d'options, chrono
-data/         Mots et configuration
-tests/        Tests des règles
-```
+| Dossier | Responsabilité |
+| --- | --- |
+| `src/` | Écrans React, sons, profil, jeu local et client Socket.IO |
+| `shared/game.ts` | Règles TypeScript communes au navigateur et au serveur |
+| `server/` | Express, salons, contrôle des actions, sessions et chronos |
+| `public/` | Illustration, icône et dictionnaire de 96 paires réparties en six catégories |
+| `tests/` | Tests des règles et intégration multijoueur avec de vrais clients Socket.IO |
 
-- **Règles partagées** : le mode local et le serveur utilisent le même code dans `core/`.
-- **Serveur autoritaire** : il tire les mots, gère les chronos, compte les votes et vérifie les actions des joueurs.
-- **Mots protégés** : chaque client ne reçoit que son propre mot avant la révélation.
-- **Réseau** : API multijoueur haut niveau de Godot, avec `WebSocketMultiplayerPeer`.
+Le serveur choisit les cartes, contrôle les tours et dépouille les bulletins. Le dictionnaire est public pour permettre le jeu local. En ligne, chaque joueur reçoit uniquement sa propre carte avant la révélation. Les autres cartes, les bulletins individuels et les jetons des autres joueurs restent côté serveur.
 
 ## Feuille de route
 
-- [ ] Architecture du projet
-- [ ] Règles du jeu et tests
-- [ ] Menu principal, profil et composants d'interface
-- [ ] Mode local
-- [ ] Serveur, rooms et lobby
-- [ ] Partie en ligne, à l'écrit et en vocal externe
-- [ ] Déconnexions et reconnexions
-- [ ] Animations, sons et exports Windows et Linux
+- [x] Architecture web, règles partagées et tests
+- [x] Menu principal, profil et interface mobile
+- [x] Mode local sur un seul appareil
+- [x] Salons, invitations, mode écrit et vocal externe
+- [x] Déconnexions et reconnexions
+- [x] Animations, sons et compilation pour navigateur
 
 ## Contribuer
 
