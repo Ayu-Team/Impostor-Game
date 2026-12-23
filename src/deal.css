@@ -1,0 +1,363 @@
+/* Une carte en papier épais, posée directement sur le bureau. */
+.inside > .panel[data-scene='deal'] {
+  position: relative;
+  isolation: isolate;
+  width: min(530px, 100%);
+  border: 0;
+  box-shadow: none;
+  padding: 12px;
+  background: none;
+  text-shadow: 0 2px 6px #160728;
+}
+[data-scene='deal']::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(ellipse closest-side, #7235a655, transparent);
+  pointer-events: none;
+}
+.deal > h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: clamp(25px, 4.4svh, 38px);
+  text-align: left;
+  text-wrap: balance;
+}
+.deal > h2 span {
+  min-width: 0;
+}
+.deal > h2 .avatar {
+  filter: drop-shadow(0 3px 1px #110729);
+}
+.deal > .primary {
+  max-width: 348px;
+}
+.deal small {
+  letter-spacing: 0.18em;
+}
+.deal > small {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.deal > small::before,
+.deal > small::after {
+  content: '';
+  height: 2px;
+  width: 36px;
+  background: linear-gradient(90deg, transparent, #ffd565);
+}
+.deal > small::after {
+  rotate: 180deg;
+}
+.card {
+  width: min(100%, clamp(209px, 38svh, 309px));
+  aspect-ratio: 240 / 312;
+  perspective: 1100px;
+  position: relative;
+  margin: 4px 0 14px;
+  text-shadow: none;
+  animation: dealIn 0.42s cubic-bezier(0.15, 0.83, 0.3, 1.22);
+}
+.flip {
+  transform-style: preserve-3d;
+  height: 100%;
+  width: 100%;
+}
+.shown .flip {
+  transform: rotateY(180deg);
+  animation: turnCard 0.52s cubic-bezier(0.22, 0.62, 0.34, 1);
+}
+@keyframes dealIn {
+  from {
+    opacity: 0;
+    transform: rotate(-13deg) translate(-45px, 24px) scale(0.8);
+  }
+}
+@keyframes turnCard {
+  0% {
+    transform: rotateY(0);
+  }
+  45% {
+    transform: translateZ(56px) rotateZ(-4deg) rotateY(90deg);
+  }
+  100% {
+    transform: rotateY(180deg);
+  }
+}
+.cardBack,
+.cardFace {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 10% 9%;
+  border-radius: 9% / 7%;
+  border: 4px solid #ffd561;
+  box-shadow:
+    inset 0 0 0 3px #a35436,
+    inset 0 0 0 5px #ffcd67,
+    0 5px 0 #c16836,
+    0 8px 0 #471a40,
+    0 14px 0 #11062799,
+    0 0 45px #c46bff61;
+}
+.cardBack {
+  color: #ffd464;
+  background:
+    repeating-linear-gradient(45deg, transparent 0 17px, #ae7bfc24 18px 19px),
+    repeating-linear-gradient(-45deg, transparent 0 17px, #ae7bfc24 18px 19px),
+    radial-gradient(ellipse, #8652bc, #462179 59%, #230d4b);
+}
+.cardBack:disabled {
+  opacity: 1;
+}
+.cardBack:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    120deg,
+    transparent 36%,
+    #fff5cd24 43%,
+    #fff7dd55 49%,
+    transparent 51%
+  );
+  animation: foil 5s ease-in-out infinite;
+}
+@keyframes foil {
+  0%,
+  15% {
+    transform: translateX(-104%);
+  }
+  46%,
+  100% {
+    transform: translateX(104%);
+  }
+}
+.filigree {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  stroke-width: 1.2;
+}
+.emblem {
+  width: 60%;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  position: relative;
+  margin-bottom: 11%;
+}
+.emblem::before,
+.emblem::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  rotate: 45deg;
+  border: 2px solid #ffbd51;
+  border-radius: 14%;
+  background: linear-gradient(135deg, #682d89, #301456);
+  box-shadow:
+    0 0 0 5px #461b64,
+    0 0 0 7px #fba94496;
+}
+.emblem::after {
+  inset: 8%;
+  border: 2px solid #ffdb7b;
+  background: none;
+  box-shadow: none;
+}
+.emblem span {
+  font: 400 clamp(88px, 16svh, 131px)/1 var(--display);
+  text-shadow:
+    0 0.023em #d6752a,
+    0 0.044em #8b3a31,
+    0 0.057em #160734;
+  z-index: 1;
+}
+.cardBack > span:last-of-type {
+  position: absolute;
+  bottom: 12%;
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  color: #fff1ca;
+  font-size: clamp(13px, 1.9svh, 17px);
+  text-shadow: 0 2px 1px #18052a;
+}
+.cardFace {
+  transform: rotateY(180deg);
+  color: #ad5838;
+  background: radial-gradient(ellipse, #fff9e4, #ffefc2 67%, #ffcd85);
+  gap: 4%;
+  box-shadow:
+    inset 0 0 0 2px #ffc875,
+    0 6px 0 #b45539,
+    0 12px 0 #16093399,
+    0 0 52px #ffc76066;
+}
+.cardFace .filigree {
+  color: #dc8942;
+}
+.cardFace small,
+.cardFace p {
+  color: #88402e;
+}
+.cardFace h2 {
+  color: #321345;
+  font-size: clamp(26px, 4.5svh, 38px);
+  line-height: 1;
+  max-width: 100%;
+  text-shadow: none;
+  text-wrap: balance;
+}
+.cardFace h2.longWord {
+  font-size: clamp(18px, 2.85svh, 25px);
+}
+.cardFace p {
+  font-size: 0.92rem;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.separator {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #db8040;
+}
+.separator::before,
+.separator::after {
+  content: '';
+  width: 38px;
+  height: 2px;
+  background: #eca35c;
+}
+.readyPlayers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+.readyPlayers span {
+  position: relative;
+}
+.readyPlayers span:not(.ready) {
+  opacity: 0.55;
+}
+.readyPlayers .ready > svg:last-child {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  background: #68eecc;
+  color: #1e113e;
+  border-radius: 50%;
+  stroke-width: 4;
+}
+.readySeal {
+  display: grid;
+  place-items: center;
+  background: #5ee3b6;
+  color: #150b34;
+  border: 3px solid #beffe6;
+  border-radius: 50%;
+  width: 72px;
+  height: 72px;
+  box-shadow:
+    0 5px #219575,
+    0 10px #130a31;
+  animation: popIn 0.35s ease-out;
+}
+@media (max-aspect-ratio: 4/3) {
+  .inside:has([data-scene='deal']) .office:after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: #18062d80;
+  }
+}
+@media (max-height: 700px) {
+  .inside > .panel[data-scene='deal'] {
+    padding-block: 0;
+  }
+  .deal.stack {
+    gap: 10px;
+  }
+  .deal > h2 {
+    font-size: 24px;
+  }
+  .deal > h2 .avatar {
+    width: 40px;
+    height: 40px;
+  }
+  .card {
+    width: min(100%, 36svh);
+    min-width: 196px;
+  }
+  .deal .primary {
+    font-size: 1.2rem;
+    padding-inline: 9px;
+  }
+}
+.cardFace:has(.longWord) {
+  gap: 2.5%;
+}
+@media (max-height: 500px) and (min-width: 540px) {
+  .inside > .panel[data-scene='deal'] {
+    width: min(100%, 635px);
+    padding-inline: 6px;
+  }
+  .deal.stack {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(186px, 53svh, 259px);
+    column-gap: 22px;
+    grid-template-rows: 1fr auto 1fr;
+    justify-items: center;
+  }
+  .deal > h2 {
+    justify-content: center;
+    flex-direction: column;
+    text-align: center;
+    gap: 3px;
+    word-break: break-word;
+  }
+  .deal > small {
+    align-self: end;
+  }
+  .deal .primary {
+    align-self: start;
+    margin-top: 8px;
+  }
+  .deal .card {
+    grid-column: 2;
+    grid-row: 1/4;
+    min-width: 0;
+    width: 100%;
+    margin: 0;
+  }
+  .cardBack > span:last-of-type {
+    font-size: 12px;
+  }
+  .cardFace p {
+    font-size: 13px;
+  }
+  .cardFace h2.longWord {
+    font-size: 16px;
+  }
+  .inside:has(.deal) .office:after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: #19082f77;
+  }
+}

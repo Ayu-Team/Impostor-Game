@@ -1,24 +1,10 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import { X, Check, Eye, Lightbulb, Vote, Trophy, Timer, Minus, Plus } from 'lucide-react'
+import { X, Eye, Lightbulb, Vote, Trophy, Timer, Minus, Plus } from 'lucide-react'
 import { palette, type Settings, type Profile, type Player } from '../shared/game'
+import { Avatar } from './Avatar'
 
-export function Avatar({ color, size = 44 }: { color: number; size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden className="avatar">
-      <path
-        d="M4 35L10 3L26 12Q32 10 38 12L55 3L61 36Q66 60 32 61Q-3 60 4 35"
-        fill={palette[color]}
-        stroke="#190e37"
-        strokeWidth="3"
-        strokeLinejoin="round"
-      />
-      <path d="M9 29L13 9L25 16M39 16L53 9L56 28" fill="#fff" opacity=".28" />
-      <path d="M6 39Q8 29 32 20Q58 29 58 39Q57 54 32 54Q7 54 6 39" fill="#22133f" />
-      <ellipse cx="22" cy="38" rx="4" ry="6" fill="#fff6da" />
-      <ellipse cx="42" cy="38" rx="4" ry="6" fill="#fff6da" />
-    </svg>
-  )
-}
+export { Avatar }
+
 export function Person({ p, children }: { p: Player; children?: ReactNode }) {
   return (
     <div className="person">
@@ -64,13 +50,32 @@ export function Modal({
     </dialog>
   )
 }
+const animals = ['Ours', 'Chat', 'Lapin', 'Poussin', 'Requin', 'Axolotl', 'Grenouille', 'Renard']
+export function Costumes({ value, choose }: { value: number; choose: (i: number) => void }) {
+  return (
+    <div className="colors" role="group" aria-label="Choisis ton personnage">
+      {palette.map((color, i) => (
+        <button
+          key={color}
+          type="button"
+          aria-label={animals[i]}
+          title={animals[i]}
+          aria-pressed={i === value}
+          onClick={() => choose(i)}
+        >
+          <Avatar color={i} size={44} />
+        </button>
+      ))}
+    </div>
+  )
+}
 export function Identity({ profile, update }: { profile: Profile; update: (p: Profile) => void }) {
   return (
     <div className="stack">
       <label>
         Ton pseudo
         <div className="row">
-          <Avatar color={profile.color} size={56} />
+          <Avatar key={profile.color} color={profile.color} size={56} />
           <input
             autoComplete="nickname"
             value={profile.name}
@@ -80,20 +85,7 @@ export function Identity({ profile, update }: { profile: Profile; update: (p: Pr
           />
         </div>
       </label>
-      <div className="colors">
-        {palette.map((color, i) => (
-          <button
-            type="button"
-            key={color}
-            style={{ background: color }}
-            aria-label={['Menthe', 'Corail', 'Lilas', 'Or', 'Azur', 'Rose', 'Vert', 'Orange'][i]}
-            aria-pressed={i === profile.color}
-            onClick={() => update({ ...profile, color: i })}
-          >
-            {i === profile.color && <Check size={18} />}
-          </button>
-        ))}
-      </div>
+      <Costumes value={profile.color} choose={(color) => update({ ...profile, color })} />
     </div>
   )
 }

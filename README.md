@@ -34,19 +34,26 @@ Pour jouer avec les deux intrus, choisissez **Mot proche** et cochez **Ajouter M
 
 ### Déroulement
 
-1. **Indices** — Donnez chacun un indice d'un seul mot, assez précis pour convaincre les autres et assez vague pour ne pas aider les intrus.
-2. **Vote** — Il s'ouvre quand plus de la moitié des joueurs encore en jeu le demandent. La personne en tête est éliminée uniquement si elle devance tous les autres et reçoit plus de voix que le nombre d'abstentions. Sinon, les indices reprennent.
-3. **Dernière chance** — Chaque intrus éliminé a droit à une seule proposition. S'il devine le mot du groupe, il gagne seul. S'il échoue et qu'un autre intrus est encore en jeu, la manche continue tant qu'il reste plus de deux joueurs.
-4. **Victoire** — Les innocents gagnent lorsque tous les intrus sont éliminés sans avoir deviné le mot. À deux survivants, les intrus encore en jeu gagnent, ensemble s'ils sont tous les deux présents.
+1. **Indices** - Donnez chacun un indice d'un seul mot, assez précis pour convaincre les autres et assez vague pour ne pas aider les intrus.
+2. **Vote** - Il s'ouvre quand plus de la moitié des joueurs encore en jeu le demandent. La personne en tête est éliminée uniquement si elle devance tous les autres et reçoit plus de voix que le nombre d'abstentions. Sinon, les indices reprennent.
+3. **Dernière chance** - Chaque intrus éliminé a droit à une seule proposition. S'il devine le mot du groupe, il gagne seul. S'il échoue et qu'un autre intrus est encore en jeu, la manche continue tant qu'il reste plus de deux joueurs.
+4. **Victoire** - Les innocents gagnent lorsque tous les intrus sont éliminés sans avoir deviné le mot. À deux survivants, les intrus encore en jeu gagnent, ensemble s'ils sont tous les deux présents.
 
 ## Fonctionnalités
 
+### Cartes et personnages
+
+- Choisissez l’un des huit costumes dans **Mon profil**. En local, le crayon à côté de chaque pseudo permet de changer de personnage ou d’échanger deux costumes.
+- Touchez la carte ou **Voir ma carte** pour la retourner. Le mot se masque si vous changez d’onglet. En ligne, vous pouvez le revoir pendant les indices.
+- Le chrono devient rouge à cinq secondes. Si vous devez encore jouer, un signal accompagne les trois dernières secondes. Le bouton de son mémorise votre préférence et les animations respectent le réglage de réduction des mouvements de votre appareil.
+- Lors d’un vote en mode écrit, le dernier indice de chaque suspect apparaît sous son nom. En fin de manche, le classement indique les points gagnés et les ex æquo.
+
 ### En ligne
 
-- **Créer un salon** — Indiquez votre pseudo, choisissez votre couleur, fixez la capacité de 3 à 8 joueurs et ajoutez éventuellement un mot de passe. Le bouton **Inviter** propose un lien et un QR code.
-- **Rejoindre** — Sélectionnez un salon ouvert dans la liste ou saisissez son code à cinq caractères. La liste s'actualise toutes les quatre secondes et affiche le pseudo de l'hôte, le code, l'occupation et l'état de la partie. Les salons protégés sont visibles mais demandent leur mot de passe.
-- **Jouer** — Les indices passent par le chat écrit ou un appel vocal externe, par exemple Discord. Le jeu ne capte pas le micro. Les votes manquants à la fin du chrono comptent comme des abstentions.
-- **Modérer** — L'hôte peut bannir un joueur dans le salon ou depuis le bouclier pendant une manche. L'exclusion est immédiate après confirmation. Elle vaut pour ce salon et repose sur le pseudo et un identifiant conservé dans le navigateur. Sans comptes, le jeu ne peut pas garantir l'identité d'une personne sur différents appareils.
+- **Créer un salon** - Indiquez votre pseudo, choisissez votre personnage, fixez la capacité de 3 à 8 joueurs et ajoutez éventuellement un mot de passe. Le bouton **Inviter** propose un lien et un QR code.
+- **Rejoindre** - Sélectionnez un salon ouvert dans la liste ou saisissez son code à cinq caractères. La liste s'actualise toutes les quatre secondes et affiche le pseudo de l'hôte, le code, l'occupation et l'état de la partie. Les salons protégés sont visibles mais demandent leur mot de passe.
+- **Jouer** - Les indices passent par le chat écrit ou un appel vocal externe, par exemple Discord. Le jeu ne capte pas le micro. Les votes manquants à la fin du chrono comptent comme des abstentions.
+- **Modérer** - L'hôte peut bannir un joueur dans le salon ou depuis le bouclier pendant une manche. L'exclusion est immédiate après confirmation. Elle vaut pour ce salon et repose sur le pseudo et un identifiant conservé dans le navigateur. Sans comptes, le jeu ne peut pas garantir l'identité d'une personne sur différents appareils.
 
 ### Départs et retours
 
@@ -114,8 +121,8 @@ npm start
 
 Un seul processus Node sert le client compilé dans `dist/` et les connexions Socket.IO. Par défaut, la production écoute sur `0.0.0.0` au port `3000`. Les variables `HOST` et `PORT` permettent de changer ces valeurs.
 
-- **Même Wi-Fi** — ouvrez sur chaque appareil l’adresse réseau de l’ordinateur qui exécute `npm start`, par exemple `http://192.168.1.20:3000`. Le bouton **Inviter** génère un lien et un QR code à partir de cette adresse. Le code du salon seul ne permet pas de trouver un autre serveur.
-- **Internet** — utilisez un hébergement Node avec HTTPS et prise en charge des WebSockets. Déployez une seule instance. Les salons et scores sont en mémoire et disparaissent au redémarrage du serveur.
+- **Même Wi-Fi** - ouvrez sur chaque appareil l’adresse réseau de l’ordinateur qui exécute `npm start`, par exemple `http://192.168.1.20:3000`. Le bouton **Inviter** génère un lien et un QR code à partir de cette adresse. Le code du salon seul ne permet pas de trouver un autre serveur.
+- **Internet** - utilisez un hébergement Node avec HTTPS et prise en charge des WebSockets. Déployez une seule instance. Les salons et scores sont en mémoire et disparaissent au redémarrage du serveur.
 
 ### Déploiement sur Render
 
@@ -166,7 +173,7 @@ Une bonne paire réunit deux mots connus de tous, assez proches pour partager de
 | `src/` | Écrans React, sons, profil, jeu local et client Socket.IO |
 | `shared/game.ts` et `shared/words.ts` | Règles, tirage et validation des paires communs au navigateur et au serveur |
 | `server/` | Express, salons, contrôle des actions, sessions et chronos |
-| `public/` | Illustration, icône et dictionnaire de 196 paires réparties en huit catégories, dont Jeux vidéo et Animé |
+| `public/` | Illustrations, icône et dictionnaire de 196 paires réparties en huit catégories, dont Jeux vidéo et Animé |
 | `tests/` | Tests des règles et intégration multijoueur avec de vrais clients Socket.IO |
 
 Le serveur choisit les cartes, contrôle les tours et dépouille les bulletins. Le dictionnaire est public pour permettre le jeu local. En ligne, chaque joueur reçoit uniquement sa propre carte avant la révélation. Les autres cartes, les bulletins individuels et les jetons des autres joueurs restent côté serveur.

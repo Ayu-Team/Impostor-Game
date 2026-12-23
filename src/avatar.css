@@ -1,0 +1,21 @@
+@media (prefers-reduced-motion: no-preference) {
+  .avatarEyes {
+    transform-origin: 48px 62px;
+    animation: avatarBlink 6.7s ease-in-out infinite;
+  }
+}
+
+@keyframes avatarBlink {
+  0%,
+  46%,
+  49%,
+  90%,
+  93%,
+  100% {
+    transform: scaleY(1);
+  }
+  47.4%,
+  91.4% {
+    transform: scaleY(0.1);
+  }
+}

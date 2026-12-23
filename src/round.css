@@ -1,0 +1,286 @@
+.clock {
+  width: 58px;
+  height: 58px;
+  position: relative;
+  border-radius: 50%;
+  color: var(--yellow);
+  font: 400 1.5rem/1 var(--display);
+  background: #190d38;
+  flex-shrink: 0;
+  box-shadow: 0 3px #14082c;
+}
+.clock svg {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+  fill: none;
+  stroke-width: 4;
+}
+.clock circle {
+  stroke: #492f68;
+}
+.clock circle + circle {
+  stroke: currentColor;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.2s linear;
+}
+.urgent {
+  color: #ff8790;
+}
+.urgent span {
+  animation: heartbeat 1s ease-in-out infinite;
+}
+.srOnly {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+@keyframes heartbeat {
+  25% {
+    transform: scale(1.16);
+  }
+}
+.voting h2,
+.playingRound h2 {
+  animation: popIn 0.23s ease-out;
+  font-size: clamp(27px, 6.8vw, 36px);
+}
+.voting .row > div,
+.playingRound .row > div {
+  min-width: 0;
+}
+.voting small,
+.playingRound small {
+  display: block;
+  margin-bottom: 4px;
+}
+.playingRound .players {
+  gap: 8px;
+  align-items: stretch;
+}
+.players span {
+  flex: 1 1 21.5%;
+  min-width: 0;
+  max-width: 100px;
+  padding: 5px 1px;
+  gap: 4px;
+}
+.players b {
+  width: 100%;
+  text-align: center;
+  overflow-wrap: anywhere;
+  line-height: 1.26;
+}
+.players .playing {
+  background: linear-gradient(#6f407e, #582852);
+  color: var(--yellow);
+}
+.playing svg {
+  animation: jump 0.42s ease-in-out;
+}
+@keyframes jump {
+  45% {
+    transform: translateY(-7px) rotate(6deg);
+  }
+}
+.hint {
+  font-size: 1rem;
+  padding: 15px;
+  border-radius: 16px;
+  background: #190d3877;
+}
+.hint svg {
+  color: var(--yellow);
+}
+progress {
+  display: block;
+  appearance: none;
+  width: 100%;
+  height: 7px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #170b35;
+  border: none;
+}
+progress::-webkit-progress-bar {
+  background: #170b35;
+}
+progress::-webkit-progress-value {
+  background: var(--yellow);
+  border-radius: 8px;
+  transition: width 0.25s ease-out;
+}
+progress::-moz-progress-bar {
+  background: var(--yellow);
+  border-radius: 8px;
+}
+.turnInfo progress {
+  margin-top: 9px;
+}
+.voteProgress {
+  text-align: center;
+  font-size: 0.92rem;
+  color: #e3d1ff;
+}
+.voteProgress progress {
+  margin-bottom: 8px;
+}
+.voteFor {
+  background: #1d103f;
+  text-align: left;
+  justify-content: flex-start;
+  padding: 6px 12px;
+  box-shadow: none;
+}
+.voteFor:hover {
+  border-color: var(--yellow);
+  background: #402367;
+}
+.voteFor span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.voteFor > svg:last-child {
+  margin-left: auto;
+  color: var(--lilac);
+}
+.lastClue {
+  display: block;
+  color: var(--yellow);
+  font-weight: 700;
+  font-size: 0.92rem;
+}
+.voted {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.voted svg {
+  color: #7ef4ca;
+}
+.guess small {
+  color: #ffa499;
+}
+.suspect {
+  display: grid;
+  place-items: center;
+  width: 126px;
+  height: 126px;
+  border-radius: 50%;
+  border: 3px solid #ff8473;
+  box-shadow: 0 0 0 6px #ff5b4926;
+  background: radial-gradient(#9e3968, #471840);
+  animation: popIn 0.38s cubic-bezier(0.15, 1.58, 0.42, 1) both;
+}
+.playingRound .log {
+  line-height: 1.35;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  scrollbar-width: thin;
+  scroll-behavior: auto;
+  overscroll-behavior: contain;
+}
+.log > p {
+  margin: auto;
+  text-align: center;
+  font-size: 0.9rem;
+}
+.clue {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.96rem;
+}
+.clue:last-child {
+  animation: popIn 0.2s ease-out;
+}
+.clue div {
+  background: #473070;
+  padding: 8px 12px;
+  border-radius: 14px 14px 14px 3px;
+  min-width: 0;
+}
+.clue b {
+  display: block;
+  font-size: 0.82rem;
+}
+.clue.mine {
+  flex-direction: row-reverse;
+}
+.clue.mine div {
+  background: #562e85;
+  border-radius: 14px 14px 3px 14px;
+}
+.clue.mine b {
+  color: #f3d9ff;
+}
+.playingRound .peek {
+  align-self: center;
+  background: none;
+  border: none;
+  color: #e7d7ff;
+  min-height: 40px;
+  box-shadow: none;
+  padding: 5px 12px;
+  font-size: 0.94rem;
+  overflow-wrap: anywhere;
+}
+.peek[aria-expanded='true'] {
+  background: #ffefc6;
+  color: #241140;
+}
+.playingRound button[aria-pressed='true'] {
+  color: var(--yellow);
+  border-color: #f8cf56;
+}
+@media (max-width: 370px) {
+  .voting .person {
+    padding-inline: 6px;
+    gap: 5px;
+  }
+  .voting .icon {
+    min-height: 40px;
+  }
+  .players span {
+    font-size: 12px;
+  }
+}
+@media (max-height: 740px) {
+  .playingRound.stack,
+  .voting.stack {
+    gap: 12px;
+  }
+  .players .avatar {
+    width: 35px;
+    height: 35px;
+  }
+  .playingRound .log {
+    height: clamp(116px, 21svh, 150px);
+  }
+}
+@media (max-width: 370px) {
+  .playingRound .players {
+    gap: 6px;
+  }
+}
+.voting {
+  overflow-wrap: anywhere;
+}
+.voting .person b {
+  overflow-wrap: anywhere;
+}
+.voting .person {
+  padding-right: 7px;
+}
+.voting .icon {
+  background: #4b3577;
+}
+@media (max-width: 350px) {
+  .voting .person .avatar {
+    width: 34px;
+  }
+}

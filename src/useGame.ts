@@ -138,11 +138,11 @@ export function useGame(book: Book) {
     const index = l.game?.round.phase === 'deal' ? l.game.round.ready.length : 0
     setView(project(l.room, l.game, l.room.players[index].id))
   }
-  function createLocal(names: string[], color: number, settings = defaults(book)) {
+  function createLocal(names: string[], colors: number[], settings = defaults(book)) {
     const players = names.map((name, i) => ({
       id: String(i),
       name,
-      color: (color + i) % 8,
+      color: colors[i],
       score: 0,
     }))
     local.current = {

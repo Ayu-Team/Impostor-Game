@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QRCodeSVG } from 'qrcode.react'
 import {
@@ -24,6 +24,9 @@ import '@fontsource/lilita-one/latin-400.css'
 import '@fontsource/nunito/latin-700.css'
 import '@fontsource/nunito/latin-900.css'
 import './style.css'
+import './stage.css'
+import { Title, Scene } from './Stage'
+import { sound, setMuted } from './sound'
 import {
   defaults,
   validProfile,
@@ -34,7 +37,7 @@ import {
 } from '../shared/game'
 import { useGame, useRooms } from './useGame'
 import { Round } from './Round'
-import { Avatar, Choice, Identity, Modal, Rules } from './ui'
+import { Avatar, Choice, Costumes, Identity, Modal, Rules } from './ui'
 import { Directory, Roster, ConfirmBan, Waiting, Away } from './Salon'
 import { GameOptions } from './GameOptions'
 
@@ -43,24 +46,6 @@ const initial: Profile = JSON.parse(localStorage.getItem('profil') || 'null') ??
   name: '',
   color: Math.floor(Math.random() * 8),
 }
-let context: AudioContext | undefined
-function play(win = false) {
-  if (localStorage.getItem('mute') === 'yes' || !window.AudioContext) return
-  const ctx = (context ??= new AudioContext())
-  if (ctx.state === 'suspended') void ctx.resume()
-  ;(win ? [392, 494, 587, 784] : [520, 680]).forEach((hz, i) => {
-    const o = ctx.createOscillator(),
-      g = ctx.createGain(),
-      t = ctx.currentTime + i * (win ? 0.13 : 0.052)
-    o.frequency.value = hz
-    o.type = 'sine'
-    g.gain.setValueAtTime(0.055, t)
-    g.gain.exponentialRampToValueAtTime(0.0001, t + (win ? 0.55 : 0.14))
-    o.connect(g).connect(ctx.destination)
-    o.start(t)
-    o.stop(t + 0.6)
-  })
-}
 function App({ book }: { book: Book }) {
   const [profile, setProfile] = useState(initial)
   const [edit, update] = useState(initial)
@@ -68,6 +53,12 @@ function App({ book }: { book: Book }) {
   const [modal, open] = useState('')
   const [mute, silence] = useState(localStorage.getItem('mute') === 'yes')
   const [names, setNames] = useState([initial.name, '', ''])
+  const [costumes, dress] = useState(Array.from({ length: 8 }, (_, i) => (i + initial.color) % 8))
+  const [dressing, pick] = useState(0)
+  function swap(i: number, color: number) {
+    const other = costumes.indexOf(color)
+    dress(costumes.map((c, j) => (j === i ? color : j === other ? costumes[i] : c)))
+  }
   const [settings, configure] = useState(defaults(book))
   const [capacity, limit] = useState(8)
   const [target, selectPlayer] = useState<Player>()
@@ -99,8 +90,8 @@ function App({ book }: { book: Book }) {
   const host = v?.players[0].id === v?.me
   const phase = v?.round?.phase
   useEffect(() => {
-    if (phase === 'end') play(true)
-    if (phase === 'deal' || phase === 'vote' || phase === 'guess') play()
+    if (phase === 'end') void sound('victory')
+    if (phase === 'deal' || phase === 'vote' || phase === 'guess') void sound(phase)
     close()
   }, [phase, v?.code, v?.waiting])
   function quit() {
@@ -119,6 +110,7 @@ function App({ book }: { book: Book }) {
       return false
     }
     localStorage.setItem('profil', JSON.stringify(p))
+    if (profile.color !== p.color) swap(0, p.color)
     setProfile(p)
     update(p)
     setNames([p.name, ...names.slice(1)])
@@ -178,11 +170,12 @@ function App({ book }: { book: Book }) {
         )}
         <button
           className="icon glass"
+          data-quiet
           aria-label={mute ? 'Activer le son' : 'Couper le son'}
           onClick={() => {
-            localStorage.setItem('mute', mute ? 'no' : 'yes')
+            setMuted(!mute)
             silence(!mute)
-            if (mute) play()
+            if (mute) void sound('turn')
           }}
         >
           {mute ? <VolumeX /> : <Volume2 />}
@@ -196,8 +189,15 @@ function App({ book }: { book: Book }) {
   )
   const local = (
     <div className="stack">
-      <small>Sur un seul appareil</small>
-      <h2>Partie locale</h2>
+      <header className="modeTitle">
+        <span>
+          <UsersRound />
+        </span>
+        <div>
+          <small>Sur un seul appareil</small>
+          <h2>Partie locale</h2>
+        </div>
+      </header>
       <div className="row">
         <strong className="grow">{names.length} joueurs</strong>
         <button
@@ -220,7 +220,17 @@ function App({ book }: { book: Book }) {
       <div className="stack tight">
         {names.map((name, i) => (
           <div className="row" key={i}>
-            <Avatar color={(i + profile.color) % 8} />
+            <button
+              className="dress"
+              aria-label={'Personnage du joueur ' + (i + 1)}
+              onClick={() => {
+                pick(i)
+                open('costume')
+              }}
+            >
+              <Avatar color={costumes[i]} />
+              <Pencil size={14} />
+            </button>
             <input
               aria-label={'Joueur ' + (i + 1)}
               placeholder={'Joueur ' + (i + 1)}
@@ -231,7 +241,7 @@ function App({ book }: { book: Book }) {
           </div>
         ))}
       </div>
-      <button onClick={options}>
+      <button className="optionsBtn" onClick={options}>
         <SlidersHorizontal />
         Options de partie
       </button>
@@ -242,7 +252,7 @@ function App({ book }: { book: Book }) {
           const list = names.map((name, i) => name.trim() || 'Joueur ' + (i + 1))
           if (new Set(list.map(normalize)).size !== list.length)
             return message('Choisis des pseudos différents.')
-          createLocal(list, profile.color, settings)
+          createLocal(list, costumes, settings)
         }}
       >
         Distribuer les cartes <ChevronRight />
@@ -268,8 +278,15 @@ function App({ book }: { book: Book }) {
         enterRoom()
       }}
     >
-      <small>3 à 8 joueurs</small>
-      <h2>Partie en ligne</h2>
+      <header className="modeTitle">
+        <span>
+          <Globe2 />
+        </span>
+        <div>
+          <small>3 à 8 joueurs</small>
+          <h2>Partie en ligne</h2>
+        </div>
+      </header>
       {recent && (
         <button type="button" className="secondary" onClick={returnToRoom}>
           Revenir au salon {recent.code}
@@ -383,26 +400,22 @@ function App({ book }: { book: Book }) {
     <main
       className={home ? 'home' : 'inside'}
       onClickCapture={(e) => {
-        if ((e.target as Element).closest('button')) play()
+        if ((e.target as Element).closest('button:not([data-quiet]), summary')) void sound('tap')
       }}
     >
+      <Scene home={home} />
       {toolbar}
+      {!home && (
+        <div className="brand">
+          <Title />
+        </div>
+      )}
       {home ? (
         <>
-          <div className="art" />
           <div className="hero">
-            <h1 aria-label="L’Imposteur">
-              {Array.from('L’IMPOSTEUR').map((l, i) => (
-                <span
-                  key={i}
-                  style={{ '--n': Math.abs(i - 5) ** 2, '--a': i - 5 } as React.CSSProperties}
-                >
-                  {l}
-                </span>
-              ))}
-            </h1>
+            <Title />
             <div className="tagline">
-              Un mot secret. <em>Un intrus.</em>
+              Un mot secret. <em>Qui bluffe ?</em>
             </div>
           </div>
           <div className="menu">
@@ -431,7 +444,11 @@ function App({ book }: { book: Book }) {
           </div>
         </>
       ) : (
-        <section className="panel" key={phase || v?.code || screen}>
+        <section
+          className="panel"
+          data-scene={phase ?? (v?.code ? 'lobby' : screen)}
+          key={phase || v?.code || screen}
+        >
           {v?.players.some((p) => p.away) && <Away v={v} offset={offset} />}
           {v?.waiting ? (
             <Waiting v={v} />
@@ -445,6 +462,18 @@ function App({ book }: { book: Book }) {
             local
           )}
         </section>
+      )}
+      {modal === 'costume' && (
+        <Modal title={names[dressing].trim() || 'Joueur ' + (dressing + 1)} close={close}>
+          <p>Choisis ton personnage. Si un autre joueur l’a déjà, vous échangerez vos costumes.</p>
+          <Costumes
+            value={costumes[dressing]}
+            choose={(color) => {
+              swap(dressing, color)
+              close()
+            }}
+          />
+        </Modal>
       )}
       {modal === 'profile' && (
         <Modal title="Mon profil" close={close}>
