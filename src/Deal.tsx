@@ -95,37 +95,35 @@ export function Deal({ v, run }: { v: View; run: Run }) {
         </span>
       </h2>
       <div className={'card ' + (open ? 'shown' : '')}>
-        <div className="flip">
-          <button
-            type="button"
-            className="cardBack"
-            onClick={reveal}
-            aria-label="Retourner la carte"
-            data-quiet
-            disabled={open}
-            aria-hidden={open}
-          >
+        <button
+          type="button"
+          className="cardBack"
+          onClick={reveal}
+          aria-label="Retourner la carte"
+          data-quiet
+          disabled={open}
+          aria-hidden={open}
+        >
+          <Filigree />
+          <span className="emblem" aria-hidden>
+            <span>?</span>
+          </span>
+          <span>
+            <LockKeyhole size={15} /> À l’abri des regards
+          </span>
+        </button>
+        {open && (
+          <div className="cardFace" role="status">
             <Filigree />
-            <span className="emblem" aria-hidden>
-              <span>?</span>
+            {v.card ? <KeyRound size={36} /> : <VenetianMask size={40} />}
+            <small>{v.card ? 'Ton mot' : 'Ton rôle'}</small>
+            <h2 className={word.length > 22 ? 'longWord' : ''}>{word}</h2>
+            <span className="separator">
+              <Sparkle fill="currentColor" size={15} />
             </span>
-            <span>
-              <LockKeyhole size={15} /> À l’abri des regards
-            </span>
-          </button>
-          {open && (
-            <div className="cardFace" role="status">
-              <Filigree />
-              {v.card ? <KeyRound size={36} /> : <VenetianMask size={40} />}
-              <small>{v.card ? 'Ton mot' : 'Ton rôle'}</small>
-              <h2 className={word.length > 22 ? 'longWord' : ''}>{word}</h2>
-              <span className="separator">
-                <Sparkle fill="currentColor" size={15} />
-              </span>
-              <p>{v.card ? 'Garde-le pour toi.' : 'Bluffe pour passer inaperçu.'}</p>
-            </div>
-          )}
-        </div>
+            <p>{v.card ? 'Garde-le pour toi.' : 'Bluffe pour passer inaperçu.'}</p>
+          </div>
+        )}
       </div>
       {open ? (
         <button

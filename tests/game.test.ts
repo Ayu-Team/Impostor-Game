@@ -268,3 +268,28 @@ test('un départ ne bloque ni le tour ni le vote, les voix visant un joueur part
   assert.ok(!r.alive.includes(quitter.id))
   assert.equal(r.phase, 'vote')
 })
+
+test('un vote peut éliminer le dernier joueur connecté sans bloquer la reprise', () => {
+  const { room, g, r, group, ready, request } = setup(5, { timed: true })
+  ready()
+  r.turn = r.alive.length
+  request()
+  const target = group[0]
+  const others = room.players.filter((p) => p.id !== target)
+  for (const p of others.slice(0, 3)) {
+    assert.ok(act(room, g, p.id, { type: 'vote', value: target }))
+  }
+  for (const p of others) {
+    p.away = 10500
+    skipAbsent(room, g, 650)
+  }
+  assert.ok(act(room, g, target, { type: 'vote', value: '' }))
+  skipAbsent(room, g, 750)
+  assert.equal(r.phase, 'clues')
+  assert.equal(r.out, target)
+  assert.equal(r.alive.length, 4)
+  const back = room.players.find((p) => p.id !== target && p.id !== current(r))!
+  delete back.away
+  skipAbsent(room, g, 800)
+  assert.equal(current(r), back.id)
+})

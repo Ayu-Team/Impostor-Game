@@ -205,3 +205,62 @@ test('annuaire, capacité, bannissement, reprise tardive et intégration à la r
   assert.ok(replay.round!.alive.includes(replay.me))
   assert.ok(replay.card)
 })
+
+test('une reprise rapide remplace l’ancienne connexion sans perdre la carte ni le tour', async (t) => {
+  const http = createServer()
+  const server = attach(http, JSON.parse(readFileSync('public/data/mots.json', 'utf8')))
+  await new Promise<void>((resolve) => http.listen(0, '127.0.0.1', resolve))
+  const addr = http.address()
+  assert.ok(addr && typeof addr !== 'string')
+  const clients: Socket[] = []
+  t.after(async () => {
+    for (const socket of clients) socket.disconnect()
+    await server.close()
+  })
+  const connect = (device: string) => {
+    const socket = io('http://127.0.0.1:' + addr.port, {
+      auth: { device },
+      forceNew: true,
+      transports: ['websocket'],
+    })
+    clients.push(socket)
+    return socket
+  }
+  const device = 'navigateur-hote-0001'
+  const host = connect(device)
+  host.emit('enter', { mode: 'create', profile: { name: 'Alice', color: 1 }, password: '' })
+  const ticket = await event<Ticket>(host, 'ticket')
+  for (const name of ['Benoît', 'Clara']) {
+    const guest = connect('navigateur-invite-' + clients.length)
+    guest.emit('enter', {
+      mode: 'join',
+      code: ticket.code,
+      profile: { name, color: 2 },
+      password: '',
+    })
+    await event(guest, 'ticket')
+  }
+  host.emit('act', { type: 'start' })
+  const firstView = await event<View>(host, 'view', (v) => v.round?.phase === 'deal')
+  const other = connect('autre-navigateur-123')
+  other.emit('resume', ticket)
+  await event(other, 'expired')
+  const reload = connect(device)
+  const replaced = event(host, 'expired')
+  const newTicket = event<Ticket>(reload, 'ticket')
+  const nextView = event<View>(reload, 'view')
+  reload.emit('resume', ticket)
+  await replaced
+  assert.notEqual((await newTicket).token, ticket.token)
+  const next = await nextView
+  assert.equal(next.me, firstView.me)
+  assert.equal(next.card, firstView.card)
+  assert.deepEqual(next.round, firstView.round)
+  assert.equal(next.players.length, 3)
+  assert.ok(next.players.every((p) => !p.away))
+  const stale = connect(device)
+  stale.emit('resume', ticket)
+  await event(stale, 'expired')
+  reload.emit('act', { type: 'ready' })
+  await event<View>(reload, 'view', (v) => !!v.round?.ready.includes(v.me))
+})

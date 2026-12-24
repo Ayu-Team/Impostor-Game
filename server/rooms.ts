@@ -103,7 +103,14 @@ export function attach(http: Http, book: Book, grace = 10000) {
   }
   function expire(s: Session) {
     const now = Date.now()
-    for (const p of s.room.players) if (p.away && p.away <= now) remove(s, p, 'expired')
+    // Respecter l’ordre des échéances même si deux délais expirent entre deux ticks.
+    const expired = s.room.players
+      .filter((p) => p.away && p.away <= now)
+      .sort((a, b) => a.away! - b.away!)
+    for (const p of expired) {
+      if (s.game && tick(s.room, s.game, p.away!)) broadcast(s)
+      remove(s, p, 'expired')
+    }
     for (const [key, r] of s.returning) if (r.until <= now) s.returning.delete(key)
   }
   const clock = setInterval(() => {
@@ -137,7 +144,15 @@ export function attach(http: Http, book: Book, grace = 10000) {
       id = p.id
       delete p.away
       const member = s.members.get(id)!
+      const previous = member.socket
       member.socket = socket
+      if (previous && previous !== socket) {
+        // Un rechargement peut arriver avant la détection de la coupure de l’ancien socket.
+        // L’ancien ticket ne doit pas permettre à la connexion remplacée de reprendre la place.
+        member.token = randomBytes(32).toString('hex')
+        previous.emit('expired', 'La partie a repris dans un autre onglet.')
+        previous.disconnect(true)
+      }
       const ticket: Ticket = { code: s.room.code, token: member.token }
       socket.emit('ticket', ticket)
       broadcast(s)
@@ -165,7 +180,12 @@ export function attach(http: Http, book: Book, grace = 10000) {
       if (s) expire(s)
       if (!s || !rooms.has(s.room.code)) return socket.emit('expired')
       const found = s.room.players.find((p) => s.members.get(p.id)?.token === ticket.token)
-      if (found?.away) return enter(s, found)
+      if (found) {
+        if (!found.away && s.members.get(found.id)?.device !== device) {
+          return socket.emit('expired', 'Ce joueur est déjà connecté.')
+        }
+        return enter(s, found)
+      }
       const late = s.returning.get(ticket.token)
       if (!late || blocked(s, late.player.name) || s.banned.has('device:' + late.device))
         return socket.emit('expired')
@@ -223,6 +243,7 @@ export function attach(http: Http, book: Book, grace = 10000) {
       const s = session
       session = undefined
       if (!s || s.members.get(id)?.socket !== socket) return
+      if (s.game && tick(s.room, s.game)) broadcast(s)
       const p = s.room.players.find((p) => p.id === id)!
       delete s.members.get(id)!.socket
       if (voluntary && (!inPlay(s) || p.waiting)) return remove(s, p, 'quit')
@@ -240,6 +261,7 @@ export function attach(http: Http, book: Book, grace = 10000) {
       if (host && a.type === 'ban' && a.value !== id) {
         const p = room.players.find((p) => p.id === a.value)
         if (!p) return fail('Joueur introuvable.')
+        if (game && tick(room, game)) broadcast(s)
         const member = s.members.get(p.id)!
         s.banned.add('name:' + normalize(p.name))
         s.banned.add('device:' + member.device)

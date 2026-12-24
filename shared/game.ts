@@ -373,10 +373,11 @@ export function skipAbsent(room: Room, g: Game, now = Date.now()) {
   if (r.phase === 'deal' && present.every((id) => r.ready.includes(id)))
     resume(r, room.settings, now)
   if (r.phase === 'vote' && present.every((id) => r.cast.includes(id))) countVotes(room, g, now)
-  if (r.phase === 'clues' && room.settings.timed && !present.includes(current(r))) {
-    do {
-      r.turn++
-    } while (!present.includes(current(r)))
+  if (r.phase !== 'clues' || !room.settings.timed) return
+  // Le vote peut avoir éliminé le dernier joueur connecté. Chercher sur un seul tour.
+  const next = r.alive.findIndex((_, i) => present.includes(r.alive[(r.turn + i) % r.alive.length]))
+  if (next > 0) {
+    r.turn += next
     resume(r, room.settings, now)
   }
 }
