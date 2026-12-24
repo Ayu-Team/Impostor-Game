@@ -256,8 +256,9 @@ export function project(room: Room, game: Game | undefined, me: string): View {
           ? 'pending'
           : 'eligible'
       : undefined,
-    answered: r?.back ? Object.hasOwn(game!.decisions, me) : undefined,
-    skipping: r?.skips.includes(me),
+    answered:
+      visible && r?.back && r.alive.includes(me) ? Object.hasOwn(game!.decisions, me) : undefined,
+    skipping: visible ? r?.skips.includes(me) : undefined,
     customCount: room.settings.master ? 0 : room.settings.customPairs.length,
     settings: {
       ...room.settings,
@@ -282,6 +283,7 @@ function resume(r: Round, s: Settings, now: number) {
   delete r.paused
 }
 function advance(r: Round, s: Settings, now: number) {
+  delete r.notice
   const id = current(r)
   r.passed.push(id)
   r.turn++
@@ -360,6 +362,7 @@ function abort(room: Room, g: Game, reason: string, now: number) {
 }
 function beginVote(room: Room, g: Game, now: number) {
   const r = g.round
+  delete r.notice
   r.phase = 'vote'
   r.deadline = room.code && room.settings.timed ? now + room.settings.poll * 1000 : 0
   r.idleAt = 0
@@ -445,13 +448,16 @@ function restore(g: Game, p: Player) {
 function processReturn(room: Room, g: Game, now: number) {
   const r = g.round
   if (r.back) {
-    const p = room.players.find((x) => x.id === r.back!.id && !x.away)
-    if (p && now < r.back.until) return false
+    // Une coupure du demandeur ne modifie ni les réponses ni l’échéance du scrutin.
+    const { id, until } = r.back
+    if (now < until) return
+    const member = room.players.find((x) => x.id === id)
+    const p = member ?? r.former.find((x) => x.id === id)
     if (p) {
       const votes = connected(room, r).map((id) => g.decisions[id])
       const denied = votes.filter((v) => v === false).length > votes.filter(Boolean).length
       if (denied) g.denied.push(p.id)
-      else restore(g, p)
+      else if (member) restore(g, member)
       r.notice = 'Retour de ' + p.name + (denied ? ' refusé.' : ' accepté.')
     }
     delete r.back
@@ -459,12 +465,11 @@ function processReturn(room: Room, g: Game, now: number) {
   }
   while (g.queue.length) {
     const id = g.queue.shift()!
-    if (room.players.some((p) => p.id === id && !p.away && p.absent)) {
+    if (room.players.some((p) => p.id === id && p.absent)) {
       r.back = { id, until: now + 10000 }
       break
     }
   }
-  return true
 }
 // Une pause conserve le temps restant, y compris si plusieurs demandes se suivent.
 export function sync(room: Room, g: Game, now = Date.now()) {

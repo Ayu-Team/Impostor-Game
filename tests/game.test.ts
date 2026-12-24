@@ -420,6 +420,49 @@ test('vote de retour anonyme, refus définitif, égalité et silence, reprise du
     }
   }
 })
+test('la coupure du demandeur ne révèle ni ne réinitialise le vote de retour', () => {
+  for (const decision of [true, false]) {
+    const { room, g, r, ready, group } = setup(5, { timed: true })
+    ready()
+    const p = room.players.find((x) => group.includes(x.id) && x.id !== current(r))!
+    const originalCard = cardFor(g, p.id)
+    withdraw(room, g, p, 1000, 'quit')
+    assert.ok(act(room, g, p.id, { type: 'return' }, 1200))
+    for (const id of r.alive) {
+      assert.ok(act(room, g, id, { type: 'approve', value: decision }, 1300))
+    }
+    p.away = 20000
+    sync(room, g, 10000)
+    assert.equal(r.back?.until, 11200)
+    delete p.away
+    sync(room, g, 10100)
+    assert.equal(project(room, g, p.id).answered, undefined)
+    assert.equal(project(room, g, p.id).round, undefined)
+    assert.equal(project(room, g, current(r)).answered, true)
+    assert.ok(!act(room, g, p.id, { type: 'return' }, 10200))
+    assert.ok(tick(room, g, 11200))
+    assert.equal(r.deadline, 40100)
+    assert.equal(r.alive.includes(p.id), decision)
+    if (decision) assert.equal(project(room, g, p.id).card, originalCard)
+    else {
+      assert.equal(project(room, g, p.id).returnState, 'refused')
+      assert.ok(!act(room, g, p.id, { type: 'return' }, 12000))
+    }
+  }
+})
+test('un refus reste acquis si le demandeur sort du salon pendant le scrutin', () => {
+  const { room, g, r, ready, group } = setup(5)
+  ready()
+  const p = room.players.find((x) => x.id === group[0])!
+  withdraw(room, g, p, 1000, 'quit')
+  act(room, g, p.id, { type: 'return' }, 1200)
+  act(room, g, current(r), { type: 'approve', value: false }, 1300)
+  room.players = room.players.filter((x) => x !== p)
+  withdraw(room, g, p, 1700, 'quit')
+  assert.ok(tick(room, g, 11200))
+  assert.ok(g.denied.includes(p.id))
+  assert.ok(!r.alive.includes(p.id))
+})
 test('demandes en série pendant le vote et le bilan', () => {
   const { room, g, r, ready, group, request } = setup(6)
   ready()

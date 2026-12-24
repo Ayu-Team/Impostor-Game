@@ -133,6 +133,7 @@ export function Round({ v, run, offset }: { v: View; run: Run; offset: number })
   const mine = !code || current(r) === me
   useEffect(() => setInput(''), [r.lap, r.turn, current(r)])
   const myTurn = r.phase === 'clues' && !r.paused && active && mine
+  const turnName = r.phase === 'clues' ? player(current(r)).name : ''
   useEffect(() => {
     if (myTurn) void sound('turn')
   }, [myTurn, r.turn])
@@ -276,7 +277,10 @@ export function Round({ v, run, offset }: { v: View; run: Run; offset: number })
             Tour {r.lap} · {r.alive.length} en jeu · {s.written ? 'Écrit' : 'Oral'}
           </small>
           <h2 key={current(r)}>
-            {code && myTurn ? 'À toi !' : 'Au tour de ' + player(current(r)).name}
+            {code && myTurn
+              ? 'À toi !'
+              : (/^[aeiouàâäéèêëîïôöùûü]/i.test(turnName) ? 'Au tour d’' : 'Au tour de ') +
+                turnName}
           </h2>
         </div>
         {clock}

@@ -80,6 +80,7 @@ export function ReturnVote({ v, run, offset }: Props) {
     left = useSeconds(back.until, offset)
   return (
     <section className="decision stack center" role="status">
+      {r.notice && <p>{r.notice}</p>}
       <small>Retour en jeu · {left} s</small>
       <h2>{player(v, back.id).name} veut revenir</h2>
       {r.alive.includes(v.me) &&
@@ -147,7 +148,7 @@ export function VoteSummary({ v, offset }: Omit<Props, 'run'>) {
           max +
           ' voix chacun. Personne n’est éliminé, la partie continue.'
         : r.out
-          ? names + ' est éliminé avec ' + max + ' voix.'
+          ? 'Le groupe élimine ' + names + ' avec ' + max + ' voix.'
           : abst +
             ' contre ' +
             max +
