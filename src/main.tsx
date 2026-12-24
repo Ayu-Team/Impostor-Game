@@ -36,22 +36,28 @@ import {
   type Player,
 } from '../shared/game'
 import { useGame, useRooms } from './useGame'
+import { Master } from './Flow'
 import { Round } from './Round'
 import { Avatar, Choice, Costumes, Identity, Modal, Rules } from './ui'
 import { Directory, Roster, ConfirmBan, Waiting, Away } from './Salon'
 import { GameOptions } from './GameOptions'
 
 const invite = new URLSearchParams(location.search).get('salon')?.toUpperCase().slice(0, 5) ?? ''
-const initial: Profile = JSON.parse(localStorage.getItem('profil') || 'null') ?? {
-  name: '',
-  color: Math.floor(Math.random() * 8),
-}
+import { saved, readJson } from './storage'
+const old = readJson<Profile>('profil')
+const initial: Profile =
+  old && validProfile(old)
+    ? old
+    : {
+        name: '',
+        color: Math.floor(Math.random() * 8),
+      }
 function App({ book }: { book: Book }) {
   const [profile, setProfile] = useState(initial)
   const [edit, update] = useState(initial)
   const [screen, navigate] = useState<'home' | 'local' | 'online'>(invite ? 'online' : 'home')
   const [modal, open] = useState('')
-  const [mute, silence] = useState(localStorage.getItem('mute') === 'yes')
+  const [mute, silence] = useState(saved('mute') === 'yes')
   const [names, setNames] = useState([initial.name, '', ''])
   const [costumes, dress] = useState(Array.from({ length: 8 }, (_, i) => (i + initial.color) % 8))
   const [dressing, pick] = useState(0)
@@ -90,7 +96,7 @@ function App({ book }: { book: Book }) {
   const host = v?.players[0].id === v?.me
   const phase = v?.round?.phase
   useEffect(() => {
-    if (phase === 'end') void sound('victory')
+    if (phase === 'end' && v?.round?.winner) void sound('victory')
     if (phase === 'deal' || phase === 'vote' || phase === 'guess') void sound(phase)
     close()
   }, [phase, v?.code, v?.waiting])
@@ -109,7 +115,7 @@ function App({ book }: { book: Book }) {
       message('Pseudo invalide. Utilise 1 à 16 lettres ou chiffres.')
       return false
     }
-    localStorage.setItem('profil', JSON.stringify(p))
+    saved('profil', JSON.stringify(p))
     if (profile.color !== p.color) swap(0, p.color)
     setProfile(p)
     update(p)
@@ -126,7 +132,7 @@ function App({ book }: { book: Book }) {
       {config.white ? 'Imposteur + Mister White' : config.near ? 'Mot proche' : 'Mister White'} ·{' '}
       {config.timed ? config.seconds + ' s' : 'Libre'} ·{' '}
       {online ? (config.written ? 'Écrit' : 'Vocal externe') : 'Oral'}
-      {customCount > 0 && (
+      {!config.master && customCount > 0 && (
         <>
           <br />
           {config.categories.length ? 'Avec' : 'Uniquement'} {customCount}{' '}
@@ -159,7 +165,7 @@ function App({ book }: { book: Book }) {
         </button>
       )}
       <div className="row">
-        {host && v?.code && phase && (
+        {host && v?.code && (phase || v.waiting) && (
           <button
             className="icon glass"
             aria-label="Gérer les joueurs"
@@ -358,7 +364,10 @@ function App({ book }: { book: Book }) {
       </button>
     </form>
   )
-  const readyCount = v?.players.filter((p) => !p.away).length ?? 0
+  const readyCount = v?.players.filter((p) => !p.away && p.id !== config.master).length ?? 0
+  const masterOffline =
+    !!config.master && !v?.players.some((p) => p.id === config.master && !p.away)
+  const inGame = !!v?.code && !!phase && phase !== 'end'
   const required = config.white ? 4 : 3
   const lobby = v && (
     <div className="stack">
@@ -380,16 +389,22 @@ function App({ book }: { book: Book }) {
         </button>
       )}
       {configText}
-      {!host && config.categories.length > 0 && <p>{config.categories.join(' · ')}</p>}
+      {!host && !config.master && config.categories.length > 0 && (
+        <p>{config.categories.join(' · ')}</p>
+      )}
       {host ? (
         <button
           className="primary"
-          disabled={readyCount < required}
+          disabled={masterOffline || readyCount < required}
           onClick={() => run({ type: 'start' })}
         >
-          {readyCount < required
-            ? 'En attente de joueurs · ' + readyCount + '/' + required
-            : 'Lancer la partie'}
+          {masterOffline
+            ? 'Choisis un MJ connecté'
+            : config.master && readyCount < required
+              ? 'Il faut un MJ et ' + required + ' joueurs minimum'
+              : readyCount < required
+                ? 'En attente de joueurs · ' + readyCount + '/' + required
+                : 'Lancer la partie'}
         </button>
       ) : (
         <p>L’hôte lancera la partie.</p>
@@ -449,17 +464,28 @@ function App({ book }: { book: Book }) {
           data-scene={phase ?? (v?.code ? 'lobby' : screen)}
           key={phase || v?.code || screen}
         >
-          {v?.players.some((p) => p.away) && <Away v={v} offset={offset} />}
+          {!v?.waiting && v?.players.some((p) => p.away) && <Away v={v} offset={offset} />}
+          {v?.reveal && inGame && v.settings.master === v.me && <Master v={v} />}
           {v?.waiting ? (
-            <Waiting v={v} />
+            <Waiting v={v} run={run} />
           ) : v?.round ? (
-            <Round v={v} run={run} offset={offset} />
+            !status && <Round v={v} run={run} offset={offset} />
           ) : v?.code ? (
             lobby
           ) : online ? (
             remote
           ) : (
             local
+          )}
+          {inGame && (
+            <button className="flowFooter" onClick={() => open('back')}>
+              Retour au salon
+            </button>
+          )}
+          {v?.waiting && host && (
+            <button className="flowFooter" onClick={() => open('stop')}>
+              Ramener tout le monde au salon
+            </button>
           )}
         </section>
       )}
@@ -501,6 +527,7 @@ function App({ book }: { book: Book }) {
       {modal === 'options' && (
         <Modal title="Options de partie" close={close}>
           <GameOptions
+            players={v?.players}
             capacity={v?.code ? v.capacity : names.length}
             book={book}
             initial={config}
@@ -553,12 +580,43 @@ function App({ book }: { book: Book }) {
         </Modal>
       )}
       {modal === 'ban' && target && v && host && <ConfirmBan p={target} run={run} close={close} />}
+      {modal === 'back' && (
+        <Modal title="Retour au salon" close={close}>
+          <p>Ton départ peut mettre fin à la partie.</p>
+          <button
+            className="primary"
+            onClick={() => {
+              run({ type: 'back' })
+              close()
+            }}
+          >
+            Quitter la partie seul
+          </button>
+          {host && <button onClick={() => open('stop')}>Ramener tout le monde au salon</button>}
+          <button onClick={close}>Rester</button>
+        </Modal>
+      )}
+      {modal === 'stop' && (
+        <Modal title="Arrêter la partie ?" close={close}>
+          <p>Aucun point ne sera attribué. Les scores précédents seront conservés.</p>
+          <button
+            className="primary"
+            onClick={() => {
+              run({ type: 'lobby' })
+              close()
+            }}
+          >
+            Ramener tout le monde au salon
+          </button>
+          <button onClick={close}>Annuler</button>
+        </Modal>
+      )}
       {modal === 'leave' && (
         <Modal title="Quitter la partie ?" close={close}>
           <p>
             {phase && phase !== 'end'
               ? v?.code
-                ? 'La manche continue si possible. Tu as 10 secondes pour reprendre ta place dans « Jouer en ligne ».'
+                ? 'Ton départ peut mettre fin à la partie. Tu quitteras aussi le salon.'
                 : 'La partie locale sera perdue.'
               : 'Tu quitteras le salon et perdras ton score.'}
           </p>
@@ -574,8 +632,7 @@ function App({ book }: { book: Book }) {
             <WifiOff size={48} />
             <h2>{status}</h2>
             <p>
-              Après 10 secondes d’absence, tu rejoindras la prochaine manche si une place reste
-              libre.
+              Après 10 secondes de coupure, tu pourras demander à revenir si la partie continue.
             </p>
             <button onClick={quit}>Annuler</button>
           </div>

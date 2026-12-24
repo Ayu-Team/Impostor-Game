@@ -8,7 +8,7 @@ import { current, type Ticket, type View, type Listing } from '../shared/game.js
 
 function event<T>(s: Socket, name: string, accept: (value: T) => boolean = () => true) {
   return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('Délai dépassé : ' + name)), 3000)
+    const timer = setTimeout(() => reject(new Error('Délai dépassé : ' + name)), 8500)
     s.on(name, function receive(data: T) {
       if (accept(data)) {
         s.off(name, receive)
@@ -96,6 +96,9 @@ test('salon privé, hôte, vocal, reconnexion, expiration et transfert du salon'
   host.disconnect()
   const freeze = await event<View>(back, 'view', (v) => v.players.some((p) => !!p.away))
   assert.ok(freeze.players[0].away)
+  const stopped = await event<View>(back, 'view', (v) => v.round?.phase === 'end')
+  assert.ok(stopped.round?.reason)
+  back.emit('act', { type: 'lobby' })
   const lobby = await event<View>(back, 'view', (v) => !v.round)
   assert.equal(lobby.players[0].id, restored.me)
   assert.equal(lobby.customCount, 0)
@@ -173,8 +176,7 @@ test('annuaire, capacité, bannissement, reprise tardive et intégration à la r
   gone.disconnect()
   const remaining = active.filter((c) => c !== gone)
   for (const c of remaining) c.emit('act', { type: 'ready' })
-  const moving = await event<View>(host, 'view', (v) => v.round?.phase === 'clues')
-  assert.ok(moving.players.some((p) => p.away))
+  // La distribution attend le retour du joueur ou la fin de son délai.
   const reduced = await event<View>(host, 'view', (v) => v.players.length === 4)
   assert.equal(reduced.round?.alive.length, 4)
   const late = client()

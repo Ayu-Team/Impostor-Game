@@ -56,35 +56,6 @@
   display: block;
   margin-bottom: 4px;
 }
-.playingRound .players {
-  gap: 8px;
-  align-items: stretch;
-}
-.players span {
-  flex: 1 1 21.5%;
-  min-width: 0;
-  max-width: 100px;
-  padding: 5px 1px;
-  gap: 4px;
-}
-.players b {
-  width: 100%;
-  text-align: center;
-  overflow-wrap: anywhere;
-  line-height: 1.26;
-}
-.players .playing {
-  background: linear-gradient(#6f407e, #582852);
-  color: var(--yellow);
-}
-.playing svg {
-  animation: jump 0.42s ease-in-out;
-}
-@keyframes jump {
-  45% {
-    transform: translateY(-7px) rotate(6deg);
-  }
-}
 .hint {
   font-size: 1rem;
   padding: 15px;
@@ -245,28 +216,18 @@ progress::-moz-progress-bar {
   .voting .icon {
     min-height: 40px;
   }
-  .players span {
-    font-size: 12px;
-  }
 }
 @media (max-height: 740px) {
   .playingRound.stack,
   .voting.stack {
     gap: 12px;
   }
-  .players .avatar {
-    width: 35px;
-    height: 35px;
-  }
+
   .playingRound .log {
     height: clamp(116px, 21svh, 150px);
   }
 }
-@media (max-width: 370px) {
-  .playingRound .players {
-    gap: 6px;
-  }
-}
+
 .voting {
   overflow-wrap: anywhere;
 }

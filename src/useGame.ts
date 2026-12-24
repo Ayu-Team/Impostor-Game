@@ -16,13 +16,19 @@ import {
   type Listing,
 } from '../shared/game'
 
+import { saved, readJson } from './storage'
+function ticket() {
+  const t = readJson<Ticket>('ticket')
+  if (t && typeof t.code === 'string' && typeof t.token === 'string') return t
+  saved('ticket', null)
+}
 // Identifiant pseudonyme de ce navigateur, limité à l’origine du jeu.
 const device =
-  localStorage.getItem('imposteur.device') ??
+  saved('imposteur.device') ??
   Array.from(crypto.getRandomValues(new Uint32Array(4)), (x) =>
     x.toString(16).padStart(8, '0'),
   ).join('')
-localStorage.setItem('imposteur.device', device)
+saved('imposteur.device', device)
 
 export function useRooms(active: boolean) {
   const [rooms, setRooms] = useState<Listing[] | null>(null)
@@ -55,7 +61,7 @@ export function useGame(book: Book) {
   const [recent, setRecent] = useState<Ticket>()
   function returnToRoom() {
     if (!recent) return
-    sessionStorage.setItem('ticket', JSON.stringify(recent))
+    saved('ticket', JSON.stringify(recent))
     setRecent(undefined)
     connect()
   }
@@ -76,13 +82,13 @@ export function useGame(book: Book) {
     const client = (socket.current = io({ autoConnect: false, timeout: 6000, auth: { device } }))
     setStatus(join ? 'Connexion…' : 'Reconnexion…')
     client.on('connect', () => {
-      const saved = sessionStorage.getItem('ticket')
-      if (saved) client.emit('resume', JSON.parse(saved))
+      const existing = ticket()
+      if (existing) client.emit('resume', existing)
       else if (join) client.emit('enter', join)
     })
     client.on('ticket', (t: Ticket) => {
       setRecent(undefined)
-      sessionStorage.setItem('ticket', JSON.stringify(t))
+      saved('ticket', JSON.stringify(t))
     })
     client.on('view', (v: View, time: number) => {
       setOffset(time - Date.now())
@@ -90,7 +96,7 @@ export function useGame(book: Book) {
       setStatus('')
     })
     client.on('notice', (text: string) => {
-      if (!sessionStorage.getItem('ticket')) {
+      if (!ticket()) {
         client.disconnect()
         setStatus('')
       }
@@ -111,7 +117,7 @@ export function useGame(book: Book) {
       }
     })
     client.on('connect_error', () => {
-      if (!sessionStorage.getItem('ticket')) {
+      if (!ticket()) {
         client.disconnect()
         setStatus('')
         message('Serveur inaccessible. Réessaie dans un instant.')
@@ -120,15 +126,17 @@ export function useGame(book: Book) {
     client.connect()
   }
   function leave(remember = false) {
-    if (remember && view?.code && view.round && view.round.phase !== 'end') {
-      const saved = sessionStorage.getItem('ticket')
-      if (saved) setRecent(JSON.parse(saved))
+    if (remember && view?.code && (view.waiting || (view.round && view.round.phase !== 'end'))) {
+      const existing = ticket()
+      if (existing) setRecent(existing)
     }
     if (socket.current?.connected) socket.current.emit('act', { type: 'leave' })
     socket.current?.disconnect()
     socket.current = null
     local.current = null
-    sessionStorage.removeItem('ticket')
+    saved('ticket', null)
+    clearTimeout(timer.current)
+    setNotice('')
     setStatus('')
     setView(undefined)
     setOffset(0)
@@ -163,21 +171,26 @@ export function useGame(book: Book) {
       delete l.game
       delete l.room.round
     } else if (l.game) {
-      act(l.room, l.game, actor ?? view!.me, action)
+      if (!tick(l.room, l.game)) act(l.room, l.game, actor ?? view!.me, action)
     }
     refresh()
   }
   useEffect(() => {
-    if (sessionStorage.getItem('ticket')) connect()
+    if (ticket()) connect()
+    return () => {
+      clearTimeout(timer.current)
+      socket.current?.disconnect()
+    }
+  }, [])
+  const running = !!local.current?.game?.round.deadline
+  useEffect(() => {
+    if (!running) return
     const interval = setInterval(() => {
       const l = local.current
       if (l?.game && tick(l.room, l.game)) refresh()
     }, 150)
-    return () => {
-      clearInterval(interval)
-      socket.current?.disconnect()
-    }
-  }, [])
+    return () => clearInterval(interval)
+  }, [running])
   return {
     recent,
     returnToRoom,

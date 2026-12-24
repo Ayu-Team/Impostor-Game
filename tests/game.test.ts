@@ -13,7 +13,7 @@ import {
   tick,
   validSettings,
   withdraw,
-  skipAbsent,
+  sync,
   type Book,
   type Room,
   type Settings,
@@ -40,13 +40,18 @@ function setup(n = 4, settings: Partial<Settings> = { timed: false }, code = 'AB
     r.alive
       .slice(0, Math.floor(r.alive.length / 2) + 1)
       .forEach((id) => assert.ok(act(room, g, id, { type: 'request' }, 500)))
-  const votes = (targets: string[]) =>
+  const votes = (targets: string[]) => {
     r.alive.forEach((id, i) => assert.ok(act(room, g, id, { type: 'vote', value: targets[i] })))
+    assert.equal(r.phase, 'summary')
+    tick(room, g, r.deadline)
+  }
   return { room, g, r, ids, spy, group, ready, request, votes }
 }
-test('196 paires valides et paramètres bornés', () => {
+test('25 thèmes de 25 paires minimum, sans doublons inversés et paramètres bornés', () => {
   const pairs = book.categories.flatMap((c) => c.paires)
-  assert.ok(pairs.length >= 196)
+  assert.ok(new Set(book.categories.map((c) => c.nom)).size >= 25)
+  assert.ok(book.categories.every((c) => c.paires.length >= 25))
+  assert.ok(pairs.length >= 679)
   assert.equal(new Set(pairs.map(pairKey)).size, pairs.length)
   assert.ok(validPairs([], book))
   for (const pair of pairs) assert.ok(validPairs([pair], { categories: [] }))
@@ -94,6 +99,8 @@ test('premier tour, contrôles des indices, chrono et abstentions automatiques',
   assert.equal(r.deadline, 45500)
   assert.ok(tick(room, g, 45500))
   assert.equal(r.tally?.[''], 3)
+  assert.equal(r.submitted, 0)
+  assert.ok(tick(room, g, r.deadline))
   assert.equal(r.phase, 'clues')
 })
 test('majorité stricte, égalité, abstentions, votes uniques', () => {
@@ -106,6 +113,7 @@ test('majorité stricte, égalité, abstentions, votes uniques', () => {
   assert.ok(!act(room, g, '0', { type: 'vote', value: '2' }))
   for (const id of ['1', '2', '3'])
     act(room, g, id, { type: 'vote', value: id === '1' ? '1' : '0' })
+  assert.ok(tick(room, g, r.deadline))
   assert.equal(r.alive.length, 4)
   request()
   votes(['', '', '2', '2'])
@@ -250,46 +258,225 @@ test('un échec de Mister White laisse la partie continuer contre le second intr
   assert.equal(r.gains![white], 0)
   assert.equal(r.gains![spy], 0)
 })
-test('un départ ne bloque ni le tour ni le vote, les voix visant un joueur parti sont retirées', () => {
-  const { room, g, r, ready, group, request } = setup(5, { timed: true })
+test('une coupure suspend le tour et conserve le vote du joueur', () => {
+  const { room, g, r, ready, request } = setup(5, { timed: true })
   ready()
   const first = room.players.find((p) => p.id === current(r))!
-  first.away = Date.now() + 10000
-  skipAbsent(room, g)
-  assert.notEqual(current(r), first.id)
+  first.away = 10150
+  sync(room, g, 150)
+  assert.equal(current(r), first.id)
+  assert.equal(r.paused, 150)
   delete first.away
-  r.turn = 5
+  sync(room, g, 450)
+  assert.equal(r.deadline, 30400)
+  r.lap = 2
   request()
-  act(room, g, group[0], { type: 'vote', value: group[1] })
-  const quitter = room.players.find((p) => p.id === group[1])!
-  room.players = room.players.filter((p) => p !== quitter)
-  assert.ok(withdraw(room, g, quitter))
-  assert.equal(r.cast.length, 0)
-  assert.ok(!r.alive.includes(quitter.id))
+  act(room, g, first.id, { type: 'vote', value: '' })
+  first.away = 12500
+  sync(room, g, 2500)
+  assert.ok(r.cast.includes(first.id))
   assert.equal(r.phase, 'vote')
+  assert.equal(r.deadline, 45500)
+})
+test('un départ de cible ne retire pas les coches de ses votants', () => {
+  const { room, g, r, ready, request, group } = setup(5)
+  ready()
+  request()
+  const quitter = room.players.find((p) => p.id === group[1])!
+  act(room, g, group[0], { type: 'vote', value: quitter.id })
+  assert.ok(withdraw(room, g, quitter))
+  assert.deepEqual(r.cast, [group[0]])
+  assert.equal(g.ballots[group[0]], '')
+  assert.ok(!act(room, g, group[2], { type: 'vote', value: quitter.id }))
+})
+test('un vote sans survivant connecté reste borné', () => {
+  const { room, g, r, ready, request, group, ids } = setup(5)
+  ready()
+  request()
+  for (const id of ids) act(room, g, id, { type: 'vote', value: group[0] })
+  for (const p of room.players) if (p.id !== group[0]) p.away = r.deadline + 10000
+  tick(room, g, r.deadline)
+  assert.equal(r.phase, 'clues')
+  assert.ok(r.paused)
 })
 
-test('un vote peut éliminer le dernier joueur connecté sans bloquer la reprise', () => {
-  const { room, g, r, group, ready, request } = setup(5, { timed: true })
+for (const n of [3, 8])
+  for (const written of [true, false])
+    for (const timed of [true, false]) {
+      test(
+        n + ' joueurs, ' + (written ? 'écrit' : 'vocal') + ' ' + (timed ? 'chrono' : 'libre'),
+        () => {
+          const { room, g, r, ready, request, votes, spy } = setup(n, { written, timed })
+          ready()
+          const order = [...r.order]
+          for (const id of order) {
+            assert.equal(current(r), id)
+            const a = written
+              ? { type: 'clue' as const, value: 'indice' }
+              : { type: 'next' as const }
+            assert.ok(!act(room, g, r.alive[(r.turn + 1) % n], a))
+            assert.ok(act(room, g, id, a))
+          }
+          assert.equal(r.lap, 2)
+          assert.equal(current(r), order[0])
+          request()
+          votes(Array(n).fill(spy))
+          assert.equal(r.phase, 'guess')
+          act(room, g, spy, { type: 'guess', value: 'perdu' })
+          assert.equal(r.winner, 'group')
+          assert.deepEqual(r.order, order)
+        },
+      )
+    }
+test('inactivité de l’hôte et des invités, majorité stricte, annulation et refus des demandes anticipées', () => {
+  for (const id of ['0', '1']) {
+    const { room, g, r, ready } = setup(5, { timed: false })
+    r.alive.sort((a, b) => (a === id ? -1 : b === id ? 1 : 0))
+    r.order = [...r.alive]
+    ready()
+    const [a, b, c, d] = r.order
+    const skip = { type: 'skip' } as const
+    assert.ok(!act(room, g, b, skip, 60099))
+    for (const who of [b, c]) assert.ok(act(room, g, who, skip, 60100))
+    assert.equal(current(r), a)
+    assert.ok(act(room, g, a, { type: 'clue', value: 'test' }, 60101))
+    assert.deepEqual(r.skips, [])
+    for (const who of [a, c, d]) assert.ok(act(room, g, who, skip, 120105))
+    assert.equal(current(r), c)
+  }
+})
+test('dernière chance désactivée en ligne et en local, bilan visible cinq secondes', () => {
+  for (const code of ['ABCDE', '']) {
+    const { room, g, r, ready, request, spy, ids } = setup(
+      3,
+      { timed: false, lastChance: false },
+      code,
+    )
+    ready()
+    request()
+    ids.forEach((id) => act(room, g, id, { type: 'vote', value: spy }, 2000))
+    assert.equal(r.phase, 'summary')
+    assert.equal(tick(room, g, 6999), false)
+    assert.ok(tick(room, g, 7500))
+    assert.equal(r.winner, 'group')
+    assert.equal(r.exposed, undefined)
+  }
+})
+test('MJ seul habilité, vue privée, aucun rôle actif ni point, départ après le choix', () => {
+  for (const near of [true, false]) {
+    const { room, g, r } = setup(4, { master: '0', near, timed: false })
+    const pick = { type: 'choose', word: 'Jupiter', other: 'Saturne' } as const
+    assert.ok(!act(room, g, '1', pick))
+    assert.ok(!act(room, g, '0', { ...pick, word: 'X' }))
+    if (near) assert.ok(!act(room, g, '0', { ...pick, other: 'jupiter' }))
+    assert.ok(act(room, g, '0', pick))
+    const spy = g.secret.spy
+    assert.ok(r.order.includes(spy))
+    assert.equal(project(room, g, '0').card, undefined)
+    assert.equal(project(room, g, '0').reveal?.spy, spy)
+    assert.equal(project(room, g, '1').reveal, undefined)
+    assert.equal(g.secret.other, near ? 'Saturne' : '')
+    assert.ok(!r.order.includes('0'))
+    for (const id of r.order) act(room, g, id, { type: 'ready' })
+    assert.ok(!act(room, g, '0', { type: 'request' }))
+    assert.ok(withdraw(room, g, room.players[0]))
+    assert.equal(r.phase, 'clues')
+    assert.ok(act(room, g, '0', { type: 'return' }))
+    assert.ok(!r.back)
+    for (const id of r.order.slice(0, 2)) act(room, g, id, { type: 'request' })
+    for (const id of r.order) act(room, g, id, { type: 'vote', value: spy })
+    tick(room, g, r.deadline)
+    act(room, g, spy, { type: 'guess', value: 'raté' })
+    assert.equal(r.winner, 'group')
+    assert.equal(r.gains?.['0'], undefined)
+  }
+  assert.throws(() => setup(3, { master: '0' }))
+})
+test('vote de retour anonyme, refus définitif, égalité et silence, reprise du chrono', () => {
+  for (const responses of [[false], [false, true], [], [true]]) {
+    const { room, g, r, ready, group } = setup(5, { timed: true })
+    ready()
+    const p = room.players.find((x) => group.includes(x.id) && x.id !== current(r))!
+    const card = cardFor(g, p.id)
+    const order = [...r.order]
+    assert.ok(withdraw(room, g, p, 1000, 'quit'))
+    assert.equal(project(room, g, p.id).round, undefined)
+    assert.ok(act(room, g, p.id, { type: 'return' }, 2000))
+    assert.ok(!act(room, g, current(r), { type: 'clue', value: 'test' }, 2500))
+    responses.forEach((value, i) =>
+      assert.ok(act(room, g, r.alive[i], { type: 'approve', value }, 3000)),
+    )
+    assert.ok(!('decisions' in project(room, g, current(r))))
+    assert.ok(!tick(room, g, 11999))
+    assert.ok(tick(room, g, 12000))
+    assert.equal(r.deadline, 40100)
+    assert.deepEqual(r.order, order)
+    if (responses.length === 1 && !responses[0]) {
+      assert.ok(!act(room, g, p.id, { type: 'return' }))
+      assert.equal(project(room, g, p.id).returnState, 'refused')
+    } else {
+      assert.equal(project(room, g, p.id).card, card)
+      assert.ok(r.alive.includes(p.id))
+    }
+  }
+})
+test('demandes en série pendant le vote et le bilan', () => {
+  const { room, g, r, ready, group, request } = setup(6)
   ready()
-  r.turn = r.alive.length
   request()
-  const target = group[0]
-  const others = room.players.filter((p) => p.id !== target)
-  for (const p of others.slice(0, 3)) {
-    assert.ok(act(room, g, p.id, { type: 'vote', value: target }))
+  const [a, b] = group.slice(0, 2)
+  for (const id of [a, b])
+    withdraw(
+      room,
+      g,
+      room.players.find((p) => p.id === id)!,
+      1000,
+      'quit',
+    )
+  act(room, g, a, { type: 'return' }, 1050)
+  r.alive.forEach((id) => act(room, g, id, { type: 'vote', value: '' }, 1100))
+  act(room, g, b, { type: 'return' }, 1200)
+  assert.equal(r.phase, 'summary')
+  tick(room, g, r.deadline)
+  assert.equal(r.back?.id, a)
+  tick(room, g, r.back!.until)
+  assert.equal(r.back?.id, b)
+  tick(room, g, r.back!.until)
+  assert.equal(r.alive.length, 6)
+})
+test('abandon, perte de connexion, effectif insuffisant et départ pendant la dernière chance', () => {
+  for (const reason of ['quit', 'expired'] as const) {
+    const { room, g, r, ready, spy } = setup(4)
+    ready()
+    withdraw(
+      room,
+      g,
+      room.players.find((p) => p.id === spy)!,
+      2000,
+      reason,
+    )
+    assert.equal(r.phase, 'end')
+    assert.ok(r.reason)
+    assert.equal(
+      room.players.reduce((n, p) => n + p.score, 0),
+      reason === 'quit' ? 6 : 0,
+    )
   }
-  for (const p of others) {
-    p.away = 10500
-    skipAbsent(room, g, 650)
+  for (const guess of [true, false]) {
+    const { room, g, r, ready, spy, group, request, votes } = setup(3)
+    ready()
+    if (guess) {
+      request()
+      votes([spy, spy, spy])
+    }
+    withdraw(
+      room,
+      g,
+      room.players.find((p) => p.id === group[0])!,
+      2000,
+      'quit',
+    )
+    assert.equal(r.phase, 'end')
+    assert.deepEqual(r.gains, {})
   }
-  assert.ok(act(room, g, target, { type: 'vote', value: '' }))
-  skipAbsent(room, g, 750)
-  assert.equal(r.phase, 'clues')
-  assert.equal(r.out, target)
-  assert.equal(r.alive.length, 4)
-  const back = room.players.find((p) => p.id !== target && p.id !== current(r))!
-  delete back.away
-  skipAbsent(room, g, 800)
-  assert.equal(current(r), back.id)
 })

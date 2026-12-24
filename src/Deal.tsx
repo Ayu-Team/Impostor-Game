@@ -52,6 +52,17 @@ function Filigree() {
 }
 export function Deal({ v, run }: { v: View; run: Run }) {
   const { open, show } = useSecret()
+  const [unlocked, unlock] = useState(false)
+  const [sent, setSent] = useState(false)
+  useEffect(() => {
+    unlock(false)
+    if (!open) return
+    const id = setTimeout(
+      () => unlock(true),
+      matchMedia('(prefers-reduced-motion: reduce)').matches ? 320 : 550,
+    )
+    return () => clearTimeout(id)
+  }, [open])
   const p = v.players.find((p) => p.id === v.me)!
   const r = v.round!
   if (r.ready.includes(v.me))
@@ -101,7 +112,7 @@ export function Deal({ v, run }: { v: View; run: Run }) {
           onClick={reveal}
           aria-label="Retourner la carte"
           data-quiet
-          disabled={open}
+          disabled={open || sent}
           aria-hidden={open}
         >
           <Filigree />
@@ -128,7 +139,10 @@ export function Deal({ v, run }: { v: View; run: Run }) {
       {open ? (
         <button
           className="primary"
+          disabled={!unlocked || sent}
           onClick={() => {
+            unlock(false)
+            setSent(true)
             show(false)
             run({ type: 'ready' })
           }}
@@ -136,7 +150,7 @@ export function Deal({ v, run }: { v: View; run: Run }) {
           <EyeOff /> Masquer et continuer
         </button>
       ) : (
-        <button className="primary" onClick={reveal} data-quiet>
+        <button className="primary" disabled={sent} onClick={reveal} data-quiet>
           <Eye /> Voir ma carte
         </button>
       )}

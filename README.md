@@ -35,8 +35,8 @@ Pour jouer avec les deux intrus, choisissez **Mot proche** et cochez **Ajouter M
 ### Déroulement
 
 1. **Indices** - Donnez chacun un indice d'un seul mot, assez précis pour convaincre les autres et assez vague pour ne pas aider les intrus.
-2. **Vote** - Il s'ouvre quand plus de la moitié des joueurs encore en jeu le demandent. La personne en tête est éliminée uniquement si elle devance tous les autres et reçoit plus de voix que le nombre d'abstentions. Sinon, les indices reprennent.
-3. **Dernière chance** - Chaque intrus éliminé a droit à une seule proposition. S'il devine le mot du groupe, il gagne seul. S'il échoue et qu'un autre intrus est encore en jeu, la manche continue tant qu'il reste plus de deux joueurs.
+2. **Vote** - Il s'ouvre quand plus de la moitié des joueurs encore en jeu le demandent. La personne en tête est éliminée uniquement si elle devance tous les autres et reçoit plus de voix que le nombre d'abstentions. Le décompte et son explication restent visibles au moins cinq secondes avant la reprise. Un vote contre une personne partie définitivement devient une abstention. Son auteur garde sa coche.
+3. **Dernière chance** - Mister White a droit à une proposition. Pour l’imposteur avec mot, l’hôte peut désactiver la dernière chance. S'il devine le mot du groupe, il gagne seul. S'il échoue et qu'un autre intrus est encore en jeu, la manche continue tant qu'il reste plus de deux joueurs.
 4. **Victoire** - Les innocents gagnent lorsque tous les intrus sont éliminés sans avoir deviné le mot. À deux survivants, les intrus encore en jeu gagnent, ensemble s'ils sont tous les deux présents.
 
 ## Fonctionnalités
@@ -55,12 +55,19 @@ Pour jouer avec les deux intrus, choisissez **Mot proche** et cochez **Ajouter M
 - **Jouer** - Les indices passent par le chat écrit ou un appel vocal externe, par exemple Discord. Le jeu ne capte pas le micro. Les votes manquants à la fin du chrono comptent comme des abstentions.
 - **Modérer** - L'hôte peut bannir un joueur dans le salon ou depuis le bouclier pendant une manche. L'exclusion est immédiate après confirmation. Elle vaut pour ce salon et repose sur le pseudo et un identifiant conservé dans le navigateur. Sans comptes, le jeu ne peut pas garantir l'identité d'une personne sur différents appareils.
 
+### Maître du jeu
+
+Dans les options en ligne, l’hôte peut désigner un MJ, y compris lui-même. Prévoyez au moins quatre personnes, ou cinq avec deux intrus. Le MJ choisit les mots à chaque partie, de 2 à 30 caractères chacun. En variante Sans mot, seul le mot du groupe est requis. Le serveur attribue les rôles.
+
+Le MJ peut suivre les indices, les mots et les identités des intrus. Il ne joue pas, ne vote pas et ne marque aucun point. Son départ avant la validation des mots ramène le groupe au salon. Après validation, la partie continue.
+
 ### Départs et retours
 
-- **Pendant 10 secondes** après la détection d'une déconnexion, la place et la carte sont réservées. Les autres continuent. Le tour d'un absent est passé et son vote manquant devient une abstention quand les autres ont voté. Si la personne doit deviner le mot, elle conserve sa chance pendant ce délai.
-- **Pour revenir**, laissez le jeu se reconnecter dans le même onglet. Après un départ volontaire en pleine manche, ouvrez **Jouer en ligne → Revenir au salon**. Vous pouvez aussi rejoindre avec le même navigateur et le même pseudo.
-- **Après le délai**, la place est libérée. Si la manche est encore jouable, les autres la poursuivent sans redistribution. S'il reste moins de trois joueurs actifs ou si le dernier intrus quitte la partie avant le vote, le groupe revient au salon sans points pour cette manche. Si l'hôte part, le suivant prend la main.
-- **En cours de manche**, une nouvelle arrivée ou un retour tardif est accepté s'il reste une place. La personne voit un écran d'attente, sans les cartes, les indices ni les votes. Elle intègre automatiquement le groupe à la fin de la manche et reçoit une carte à la revanche. Les personnes en attente comptent dans la capacité du salon.
+- **Retour au salon** permet de quitter la manche tout en gardant sa place dans le salon. L’hôte peut aussi arrêter la partie pour tous sans modifier les scores. La flèche de retour quitte le salon. Si l’hôte sort du salon, le membre le plus ancien prend la main.
+- **Coupure**. Pendant les dix secondes qui suivent la détection, le tour actif est en pause et un vote déjà en cours continue. Les trois premières petites coupures sont tolérées par manche. La quatrième compte immédiatement comme un départ.
+- **Rejoindre la partie**. Un ancien participant peut demander son retour à tout moment. Les autres joueurs actifs connectés ont dix secondes pour répondre anonymement. Seule une majorité de refus parmi les réponses entraîne un refus définitif pour cette manche. En cas d’égalité ou de silence, le retour est accepté. Les demandes sont traitées dans l’ordre après les scrutins et les révélations. Le MJ et les joueurs éliminés reviennent sans vote.
+- **Départ**. La partie continue à partir de trois joueurs actifs si un intrus reste en jeu. Si le dernier intrus abandonne volontairement, les innocents gagnent sans bonus de vote. Une perte de connexion définitive du dernier intrus ou un effectif insuffisant après le départ d’un innocent termine la manche sans points.
+- **Attente**. Un nouvel arrivant ou un joueur dont le retour a été refusé rejoint automatiquement la partie suivante. Les cartes, indices et votes en cours restent privés.
 
 ### En local
 
@@ -79,10 +86,12 @@ Pour jouer avec les deux intrus, choisissez **Mot proche** et cochez **Ajouter M
 | Rythme | Chronométré / Libre | Chronométré |
 | Durée d'un indice | 15, 30, 45 ou 60 s | 30 s |
 | Durée du vote (en ligne) | 30, 45, 60 ou 90 s | 45 s |
+| Dernière chance de l’imposteur | Oui / Non | Oui |
+| Maître du jeu en ligne | Un membre du salon | Désactivé |
 | Scores | Activés / Désactivés | Activés |
 | Catégories de mots | Une ou plusieurs, ou paires personnalisées seules | Toutes |
 
-En rythme **chronométré**, chacun parle à son tour et le vote est possible après un premier tour complet. En rythme **libre**, il n'y a ni ordre ni chrono, et un vote peut être demandé à tout moment.
+L’ordre est mélangé au début de chaque partie et reste fixe. La frise indique le tour, les passages, les demandes et les votes. En vocal, utilisez **J’ai donné mon mot**. En rythme **chronométré**, attendez un tour complet pour demander le vote. En **Libre**, les tours restent obligatoires sans chrono et le vote peut être demandé à tout moment. Après 60 secondes d’inactivité, plus de la moitié des autres joueurs connectés doivent demander le passage du tour. En local, confirmez cette majorité à main levée.
 
 <details>
 <summary>Points par défaut</summary>
@@ -103,7 +112,7 @@ Chaque valeur est réglable de 0 à 10.
 Utilisez Git et **Node.js 22.13+** avec npm. Le projet a été testé avec Node.js 24.
 
 ```bash
-git clone https://github.com/wathan0210-maker/Impostor-Game.git
+git clone https://github.com/Ayu-Team/Impostor-Game.git
 cd Impostor-Game
 npm ci
 npm run dev
@@ -126,7 +135,7 @@ Un seul processus Node sert le client compilé dans `dist/` et les connexions So
 
 ### Déploiement sur Render
 
-Chaque push sur `main` lance [GitHub Actions](https://github.com/wathan0210-maker/Impostor-Game/actions/workflows/render.yml). Après les tests et la compilation, le workflow demande à Render de déployer le commit vérifié. Un nouveau push remplace une vérification encore en cours. Un succès dans Actions indique que Render a accepté la demande. La mise en ligne se termine ensuite sur Render.
+Chaque push sur `main` lance [GitHub Actions](https://github.com/Ayu-Team/Impostor-Game/actions/workflows/render.yml). Après les tests et la compilation, le workflow demande à Render de déployer le commit vérifié. Un nouveau push remplace une vérification encore en cours. Un succès dans Actions indique que Render a accepté la demande. La mise en ligne se termine ensuite sur Render.
 
 Le secret de dépôt `RENDER_DEPLOY_HOOK_URL` contient le lien privé du service. En cas de renouvellement, remplacez sa valeur dans les secrets GitHub Actions. Ne publiez jamais ce lien dans le dépôt.
 
@@ -134,13 +143,13 @@ Le secret de dépôt `RENDER_DEPLOY_HOOK_URL` contient le lien privé du service
 
 ## Ajouter des mots
 
-Le jeu propose **196 paires** dans huit catégories. Aux 96 paires de Lieux, Animaux, Cuisine, Objets, Loisirs et Métiers s'ajoutent 40 paires de **Jeux vidéo** et 60 paires de **titres et personnages d'animé**. On y trouve par exemple Minecraft et Terraria, Kirua et Sasuke ou encore Kakashi et Gojo.
+Le jeu propose **679 paires dans 25 thèmes**, avec au moins 25 paires dans chaque thème, dont 40 en Jeux vidéo et 60 en Animé. Les compteurs des options indiquent le nombre de paires disponibles pour chaque thème.
 
 ### Dans le jeu
 
 1. Dans **Options de partie → Mots et catégories**, saisissez un mot et un mot proche. Les noms composés sont acceptés.
 2. Choisissez **Ajouter la paire** pour chaque duo, puis **Appliquer**. La liste contient jusqu'à 50 paires de 40 caractères par mot. Les doublons sont refusés, même dans l'ordre inverse.
-3. Laissez les catégories souhaitées actives pour mélanger les deux sources. Pour jouer seulement avec vos mots, cochez **Inclure mes paires dans le tirage** et choisissez **Tout retirer** dans les catégories.
+3. Laissez les catégories souhaitées actives pour mélanger les deux sources. Pour jouer seulement avec vos mots, cochez **Inclure mes paires dans le tirage** et choisissez **Tout décocher** dans les catégories.
 
 La liste est conservée sur cet appareil. Dans un nouveau salon, l'hôte peut la réactiver. Les invités voient seulement le nombre de paires personnalisées. Si l'hôte quitte définitivement le salon, sa liste est retirée du salon.
 
@@ -173,10 +182,10 @@ Une bonne paire réunit deux mots connus de tous, assez proches pour partager de
 | `src/` | Écrans React, sons, profil, jeu local et client Socket.IO |
 | `shared/game.ts` et `shared/words.ts` | Règles, tirage et validation des paires communs au navigateur et au serveur |
 | `server/` | Express, salons, contrôle des actions, sessions et chronos |
-| `public/` | Illustrations, icône et dictionnaire de 196 paires réparties en huit catégories, dont Jeux vidéo et Animé |
+| `public/` | Illustrations, icône et dictionnaire de 679 paires réparties en 25 catégories, dont Jeux vidéo et Animé |
 | `tests/` | Tests des règles et intégration multijoueur avec de vrais clients Socket.IO |
 
-Le serveur choisit les cartes, contrôle les tours et dépouille les bulletins. Le dictionnaire est public pour permettre le jeu local. En ligne, chaque joueur reçoit uniquement sa propre carte avant la révélation. Les autres cartes, les bulletins individuels et les jetons des autres joueurs restent côté serveur.
+Le serveur choisit les cartes, contrôle les tours et dépouille les bulletins. Le dictionnaire est public pour permettre le jeu local. En ligne, chaque participant reçoit uniquement sa propre carte avant la révélation. Seul le MJ désigné voit les deux mots et les identités des intrus. Les autres cartes, les bulletins individuels et les jetons des autres joueurs restent côté serveur.
 
 ## Feuille de route
 
@@ -187,7 +196,8 @@ Le serveur choisit les cartes, contrôle les tours et dépouille les bulletins. 
 - [x] Paires personnalisées, jeux vidéo et animés
 - [x] Mister White seul ou avec un imposteur
 - [x] Liste des salons, capacité, bannissement et file d'attente
-- [x] Déconnexions et reprise sous 10 secondes
+- [x] Retour au salon, reconnexion et vote anonyme de retour
+- [x] Maître du jeu, ordre de passage et bilan du vote
 - [x] Animations, sons et compilation pour navigateur
 
 ## Contribuer

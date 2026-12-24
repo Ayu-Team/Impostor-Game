@@ -1,5 +1,14 @@
 import { useEffect, useState } from 'react'
-import { Ban, Clock3, Crown, LockKeyhole, LogIn, UsersRound, WifiOff } from 'lucide-react'
+import {
+  ScrollText,
+  Ban,
+  Clock3,
+  Crown,
+  LockKeyhole,
+  LogIn,
+  UsersRound,
+  WifiOff,
+} from 'lucide-react'
 import type { Listing, Player, View } from '../shared/game'
 import { Person, Modal } from './ui'
 import type { Run } from './useGame'
@@ -30,6 +39,7 @@ export function Directory({
               <button
                 type="button"
                 className="roomItem"
+                disabled={full && !r.playing}
                 key={r.code}
                 onClick={() => choose(r)}
                 aria-label={'Rejoindre le salon de ' + r.host + ' ' + r.code}
@@ -66,6 +76,11 @@ export function Roster({ view, ban }: { view: View; ban: (p: Player) => void }) 
       {view.players.map((p, i) => (
         <Person p={p} key={p.id}>
           {p.id === view.me && 'Toi'}
+          {view.settings.master === p.id && (
+            <span className="gold" title="Maître du jeu">
+              <ScrollText size={17} /> MJ
+            </span>
+          )}
           {!i && <Crown className="gold" size={19} />}
           {p.away ? (
             <WifiOff size={20} />
@@ -104,12 +119,20 @@ export function ConfirmBan({ p, run, close }: { p: Player; run: Run; close: () =
   )
 }
 
-export function Waiting({ v }: { v: View }) {
+export function Waiting({ v, run }: { v: View; run: Run }) {
   return (
     <div className="center stack">
       <Clock3 size={52} className="gold" />
       <small>Salon {v.code}</small>
-      <h2>En attente de la prochaine manche</h2>
+      <h2>Partie en cours</h2>
+      {v.returnState === 'eligible' && (
+        <button className="primary" onClick={() => run({ type: 'return' })}>
+          Rejoindre la partie
+        </button>
+      )}
+      {v.returnState === 'pending' && <strong>Demande de retour en attente…</strong>}
+      {v.returnState === 'refused' && <strong>Retour refusé pour cette manche.</strong>}
+      <b>En attente de la prochaine manche</b>
       <p>
         La partie est déjà en cours. Ta place est réservée. Tu rejoindras automatiquement le groupe
         dès la fin de la manche.
@@ -133,7 +156,7 @@ export function Away({ v, offset }: { v: View; offset: number }) {
         .filter((p) => p.away)
         .map((p) => (
           <div key={p.id}>
-            <WifiOff size={15} /> <b>{p.name}</b> · retour possible pendant{' '}
+            <WifiOff size={15} /> <b>{p.name}</b> · Reconnexion…{' '}
             {Math.max(0, Math.ceil((p.away! - offset - now) / 1000))} s
           </div>
         ))}

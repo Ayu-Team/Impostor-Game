@@ -118,16 +118,23 @@ export function Results({ v, run }: { v: View; run: Run }) {
         : r.winner === 'white' || !s.near
           ? 'Mister White gagne !'
           : 'L’imposteur gagne !'
-  const enough = players.filter((p) => !p.away).length >= (s.white ? 4 : 3)
+  const enough =
+    (!s.master || players.some((p) => p.id === s.master && !p.away)) &&
+    players.filter((p) => !p.away && p.id !== s.master).length >= (s.white ? 4 : 3)
   const intruders = [secret.spy, ...(secret.white ? [secret.white] : [])].map((id) =>
     [...players, ...r.former].find((p) => p.id === id)!,
   )
-  const ranked = [...players].sort((a, b) => b.score - a.score)
+  const ranked = players.filter((p) => p.id !== s.master).sort((a, b) => b.score - a.score)
   return (
     <div className="stack center results">
-      <Confetti />
-      <Trophy />
-      <h2>{winner}</h2>
+      {r.winner && (
+        <>
+          <Confetti />
+          <Trophy />
+        </>
+      )}
+      <h2>{r.winner ? winner : 'Partie interrompue'}</h2>
+      {r.reason && <p>{r.reason} Retour automatique au salon.</p>}
       <div className="identities">
         {intruders.map((p) => (
           <div key={p.id}>
@@ -139,7 +146,9 @@ export function Results({ v, run }: { v: View; run: Run }) {
           </div>
         ))}
       </div>
-      {!(me in gains) && <p>Tu es dans le salon pour la prochaine manche.</p>}
+      {!r.reason && me !== s.master && !(me in gains) && (
+        <p>Tu es dans le salon pour la prochaine manche.</p>
+      )}
       <div className="summary">
         <p>
           Mot du groupe <b>{secret.word}</b>
@@ -173,7 +182,7 @@ export function Results({ v, run }: { v: View; run: Run }) {
           })}
         </div>
       )}
-      {players[0].id === me ? (
+      {r.reason ? null : players[0].id === me ? (
         <>
           <button disabled={!enough} className="primary" onClick={() => run({ type: 'start' })}>
             <RotateCcw /> Revanche

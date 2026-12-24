@@ -5,27 +5,9 @@
   z-index: -1;
   background:
     linear-gradient(#14052d55, #20043d25 56%, #13063060),
-    url('/enquete.webp') center / 100% 100% no-repeat;
+    url('/enquete.webp') center / contain no-repeat,
+    radial-gradient(#45216a, #170b32);
   pointer-events: none;
-}
-@media (min-aspect-ratio: 2/1) {
-  .office {
-    background-size: cover;
-    background-position: 50% 65%;
-  }
-}
-@media (max-aspect-ratio: 4/3) {
-  .office {
-    background-size: cover;
-    background-position: left center;
-  }
-}
-@media (max-aspect-ratio: 3/4) {
-  .office {
-    background:
-      linear-gradient(#160a3180, #16093517 30%, #16093517 70%, #15083190),
-      url('/enquete.webp') left top / auto 100% no-repeat;
-  }
 }
 .brand {
   position: absolute;
@@ -139,8 +121,8 @@
 }
 .dress svg:last-child {
   position: absolute;
-  bottom: -3px;
-  right: -4px;
+  bottom: 0;
+  right: 0;
   padding: 3px;
   border-radius: 50%;
   background: var(--yellow);
@@ -296,8 +278,7 @@
     animation: drift 9s infinite ease-in-out both;
   }
   @keyframes drift {
-    0%,
-    100% {
+    0% {
       opacity: 0;
       transform: translate(0, 20px);
     }
@@ -305,6 +286,7 @@
       opacity: 0.7;
     }
     100% {
+      opacity: 0;
       transform: translate(18px, -75px);
     }
   }
@@ -332,7 +314,7 @@
     right: 12px;
   }
   .home .art {
-    width: min(100%, 190svh);
+    width: min(100%, 159.88svh);
     max-height: 100%;
     mask-image: linear-gradient(90deg, transparent, #000 4% 96%, transparent);
   }

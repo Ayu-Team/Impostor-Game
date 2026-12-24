@@ -1,0 +1,218 @@
+.track,
+.tallies {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(21%, 110px), 1fr));
+  gap: 7px;
+  align-items: stretch;
+}
+.seat,
+.tallies > div {
+  background: #1d103f;
+  border-radius: 15px;
+  text-align: center;
+  padding: 6px 3px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  line-height: 1.13;
+  font-size: 14px;
+}
+.seat > div {
+  display: flex;
+  position: relative;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+}
+.seat i,
+.seat svg:not(.avatar) {
+  position: absolute;
+  bottom: -1px;
+  left: auto;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  background: #56328b;
+  border-radius: 50%;
+  font: 900 12px Nunito;
+  padding: 2px;
+  color: white;
+}
+.seat i {
+  left: 0;
+  right: auto;
+  top: 0;
+  background: #352457;
+}
+.seat .ask {
+  background: #ffcb4b !important;
+  color: #361344 !important;
+}
+.seat .done {
+  background: #64dbbd !important;
+  color: #160c38 !important;
+}
+.seat .votedIcon {
+  background: #8155eb !important;
+}
+.seat span {
+  font-size: 12px;
+  color: #ffdd7d;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.seat b,
+.tallies b {
+  width: 100%;
+}
+.seat.dim {
+  opacity: 0.64;
+  filter: grayscale(1);
+}
+.seat.now,
+.tallies .leader,
+.decision {
+  background: linear-gradient(145deg, #74427c, #482059);
+  box-shadow: inset 0 0 0 2px var(--yellow);
+  color: #ffe28c;
+}
+.seat.now .avatar {
+  scale: 1.17;
+}
+.decision,
+.master {
+  border-radius: 16px;
+  padding: 14px;
+}
+.master {
+  background: #1d103f;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  color: var(--yellow);
+}
+.master div {
+  min-width: 0;
+}
+.flowFooter {
+  margin: 18px auto 0;
+  background: none;
+  min-height: 40px;
+  padding-block: 6px;
+  font-size: 0.88rem;
+}
+.decision .row {
+  justify-content: center;
+  flex-wrap: wrap;
+}
+select {
+  font: inherit;
+  color: inherit;
+  background: #21143f;
+  border: 2px solid #9777c3;
+  border-radius: 12px;
+  padding: 10px;
+  width: 100%;
+}
+[data-scene='clues'].panel,
+[data-scene='vote'].panel {
+  width: min(720px, 100%);
+}
+.playingRound.stack,
+.voting.stack {
+  gap: 12px;
+}
+.deal .primary:disabled {
+  opacity: 0.8;
+}
+@media (min-width: 730px) {
+  .track {
+    grid-template-columns: repeat(auto-fit, minmax(70px, 1fr));
+  }
+}
+@media (max-width: 500px) {
+  .seat {
+    font-size: 12px;
+  }
+  .seat i,
+  .seat svg:not(.avatar) {
+    width: 16px;
+    height: 16px;
+    font-size: 11px;
+  }
+  .seat .avatar {
+    width: 33px;
+    height: 33px;
+  }
+  .track {
+    gap: 4px;
+  }
+  .decision .row button {
+    font-size: 16px;
+    padding: 9px;
+  }
+}
+@media (max-height: 810px) and (min-width: 900px) {
+  .inside > .panel > .playingRound.stack,
+  .inside > .panel > .voting.stack {
+    gap: 9px;
+  }
+  .playingRound .log {
+    height: clamp(110px, 17svh, 148px);
+  }
+  .flowFooter {
+    margin-top: 10px;
+  }
+  .inside > .panel[data-scene='clues'] {
+    padding-block: 14px;
+  }
+}
+
+.seat svg.ask:not(.avatar) {
+  bottom: auto;
+  top: 0;
+}
+[data-scene='guess'].panel,
+[data-scene='summary'].panel {
+  width: min(720px, 100%);
+}
+@media (min-width: 730px) {
+  .ballotGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 500px) {
+  .seat .avatar {
+    width: 29px;
+    height: 29px;
+  }
+  .seat svg.ask:not(.avatar) {
+    top: -3px;
+  }
+}
+.chips button {
+  overflow-wrap: anywhere;
+}
+
+.tallies > div {
+  position: relative;
+}
+.seatNumber {
+  position: absolute;
+  left: 5px;
+  top: 5px;
+  font-weight: 900;
+  color: #d4beff;
+}
+@media (min-width: 730px) {
+  .tallies {
+    grid-template-columns: repeat(auto-fit, minmax(70px, 1fr));
+  }
+}

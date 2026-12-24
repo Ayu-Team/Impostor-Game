@@ -104,6 +104,16 @@ export function Rules() {
           'Il ne reçoit aucun mot. Il peut remplacer l’imposteur ou jouer en plus à partir de quatre joueurs.',
         ],
         [
+          Eye,
+          'Maître du jeu',
+          'En ligne, dès quatre personnes, le MJ choisit les mots et observe sans voter ni marquer de points.',
+        ],
+        [
+          Timer,
+          'Retour en partie',
+          'Pendant une courte coupure, ton tour est en pause. Après un départ, demande ton retour au salon. Seule une majorité de refus bloque le retour.',
+        ],
+        [
           Lightbulb,
           'Donne un seul indice',
           'Choisis un mot qui prouve que tu connais le secret sans le dévoiler. Écoute les autres et repère qui bluffe.',
@@ -111,7 +121,7 @@ export function Rules() {
         [
           Timer,
           'Choisis ton rythme',
-          'En mode chrono, chacun joue à son tour. Attendez un tour complet avant le premier vote. En mode libre, parlez et demandez un vote à tout moment.',
+          'En mode chrono, chacun joue à son tour. Attendez un tour complet avant le premier vote. En Libre, l’ordre reste obligatoire, sans chrono. Demandez un vote à tout moment. Après 60 secondes d’inactivité, les autres peuvent passer le tour à la majorité.',
         ],
         [
           Vote,
@@ -121,7 +131,7 @@ export function Rules() {
         [
           Trophy,
           'Gagne la manche',
-          'Chaque intrus éliminé a un essai pour deviner le mot et gagner. Si tous les intrus échouent, le groupe gagne. À deux survivants, les intrus encore en jeu gagnent.',
+          'Mister White peut toujours deviner le mot après son élimination. L’imposteur a aussi un essai si sa dernière chance est activée. Si tous les intrus échouent, le groupe gagne. À deux survivants, les intrus encore en jeu gagnent.',
         ],
       ].map(([Icon, title, desc]) => (
         <div key={String(title)}>
@@ -204,6 +214,16 @@ export function Options({
           Une fois éliminé, il peut gagner en devinant le mot du groupe.
         </p>
       </div>
+      {s.near && (
+        <label className="include">
+          <input
+            type="checkbox"
+            checked={s.lastChance}
+            onChange={() => set({ lastChance: !s.lastChance })}
+          />
+          Dernière chance de l’imposteur
+        </label>
+      )}
       {online && (
         <div>
           Indices
@@ -241,7 +261,7 @@ export function Options({
           (name, i) => {
             const adjust = (by: number) =>
               set({ points: s.points.map((v, j) => (j === i ? v + by : v)) })
-            return !online && i === 1 ? null : (
+            return (!online && i === 1) || (i === 3 && s.near && !s.lastChance) ? null : (
               <div className="row" key={name}>
                 <span className="grow">{name}</span>
                 <button

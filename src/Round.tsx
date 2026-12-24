@@ -20,6 +20,7 @@ import { Results } from './Results'
 import { Deal, useSecret } from './Deal'
 import { sound } from './sound'
 import './round.css'
+import { Order, Choose, Idle, VoteSummary, ReturnVote } from './Flow'
 
 function Clock({
   until,
@@ -69,7 +70,7 @@ function OralVote({ v, run }: { v: View; run: Run }) {
   return (
     <div className="stack">
       <p>Comptez les voix à main levée. Les voix restantes valent une abstention.</p>
-      <div className="stack tight">
+      <div className="stack tight ballotGrid">
         {ids.map((id) => (
           <Person key={id} p={v.players.find((p) => p.id === id)!}>
             <button
@@ -124,13 +125,14 @@ export function Round({ v, run, offset }: { v: View; run: Run; offset: number })
   const prior = useRef(latest)
   useEffect(() => {
     if (log.current && follow.current) log.current.scrollTop = log.current.scrollHeight
-    if (prior.current !== latest && last && !(s.timed && current(r) === me)) void sound('clue')
+    if (prior.current !== latest && last && current(r) !== me) void sound('clue')
     prior.current = latest
   }, [latest])
   const player = (id: string) => [...players, ...r.former].find((p) => p.id === id)!
   const active = !code || r.alive.includes(me)
-  const mine = !code || current(r) === me || !s.timed
-  const myTurn = r.phase === 'clues' && s.timed && active && mine
+  const mine = !code || current(r) === me
+  useEffect(() => setInput(''), [r.lap, r.turn, current(r)])
+  const myTurn = r.phase === 'clues' && !r.paused && active && mine
   useEffect(() => {
     if (myTurn) void sound('turn')
   }, [myTurn, r.turn])
@@ -160,11 +162,27 @@ export function Round({ v, run, offset }: { v: View; run: Run; offset: number })
       </button>
     </form>
   )
+  if (r.phase === 'choose') return <Choose v={v} run={run} />
+  if (r.back)
+    return (
+      <div className="stack">
+        <Order v={v} />
+        <ReturnVote v={v} run={run} offset={offset} />
+      </div>
+    )
+  if (r.phase === 'summary') return <VoteSummary v={v} offset={offset} />
+  if (r.phase === 'deal' && me === s.master)
+    return (
+      <p>
+        Les joueurs découvrent leurs cartes… {r.ready.length}/{r.alive.length}
+      </p>
+    )
   if (r.phase === 'deal') return <Deal key={me} v={v} run={run} />
   if (r.phase === 'end') return <Results v={v} run={run} />
   if (r.phase === 'guess')
     return (
       <div className="center stack guess">
+        <Order v={v} />
         <span className="suspect">
           <Avatar color={player(r.exposed!).color} size={104} />
         </span>
@@ -181,7 +199,7 @@ export function Round({ v, run, offset }: { v: View; run: Run; offset: number })
       </div>
     )
   const voting = r.phase === 'vote'
-  const clock = !!r.deadline && (
+  const clock = !!r.deadline && !r.paused && (
     <Clock
       key={r.deadline}
       until={r.deadline}
@@ -195,11 +213,12 @@ export function Round({ v, run, offset }: { v: View; run: Run; offset: number })
       <div className="stack voting">
         <div className="row">
           <div>
-            <small>Vote</small>
+            <small>Tour {r.lap} · Vote</small>
             <h2>Qui bluffe ?</h2>
           </div>
           {clock}
         </div>
+        <Order v={v} />
         {!code ? (
           <OralVote v={v} run={run} />
         ) : (
@@ -210,7 +229,7 @@ export function Round({ v, run, offset }: { v: View; run: Run; offset: number })
             </div>
             {active && !r.cast.includes(me) ? (
               <>
-                <div className="stack tight">
+                <div className="stack tight ballotGrid">
                   {r.alive.map((id) => {
                     const clue = r.clues.findLast((c) => c.id === id)
                     const p = player(id)
@@ -241,7 +260,8 @@ export function Round({ v, run, offset }: { v: View; run: Run; offset: number })
             ) : (
               <strong className="voted">
                 {active && <Check />}
-                {active ? 'Vote enregistré. ' : 'Éliminé. '}En attente des autres votes…
+                {me === s.master ? 'Maître du jeu. ' : active ? 'Vote enregistré. ' : 'Éliminé. '}En
+                attente des autres votes…
               </strong>
             )}
           </>
@@ -253,57 +273,18 @@ export function Round({ v, run, offset }: { v: View; run: Run; offset: number })
       <div className="row">
         <div aria-live="polite">
           <small>
-            {r.alive.length} en jeu · {s.written ? 'Écrit' : 'Oral'}
+            Tour {r.lap} · {r.alive.length} en jeu · {s.written ? 'Écrit' : 'Oral'}
           </small>
-          <h2 key={s.timed ? current(r) : 'free'}>
-            {s.timed
-              ? code && myTurn
-                ? 'À toi de jouer !'
-                : 'Au tour de ' + player(current(r)).name
-              : 'Indices libres'}
+          <h2 key={current(r)}>
+            {code && myTurn ? 'À toi !' : 'Au tour de ' + player(current(r)).name}
           </h2>
         </div>
         {clock}
       </div>
-      {r.tally && (
-        <details className="summary">
-          <summary>
-            {r.out
-              ? player(r.out).name +
-                ' est éliminé · ' +
-                (r.exposedWhite === undefined
-                  ? 'innocent'
-                  : r.exposedWhite
-                    ? 'Mister White'
-                    : 'imposteur')
-              : 'Personne n’est éliminé'}
-          </summary>
-          {Object.entries(r.tally).map(([id, n]) => (
-            <p key={id}>
-              {id ? player(id).name : 'Abstentions'} <b>{n}</b>
-            </p>
-          ))}
-        </details>
-      )}
-      <div className="players">
-        {players
-          .filter((p) => !p.waiting)
-          .map((p) => (
-            <span
-              key={p.id}
-              className={
-                !r.alive.includes(p.id) || p.away
-                  ? 'out'
-                  : s.timed && p.id === current(r)
-                    ? 'playing'
-                    : ''
-              }
-            >
-              <Avatar size={42} color={p.color} />
-              <b title={p.name}>{p.name}</b>
-            </span>
-          ))}
-      </div>
+      <Order v={v} />
+      {r.paused && <p>Reconnexion… Tour en pause.</p>}
+      {r.notice && <p role="status">{r.notice}</p>}
+      <Idle v={v} run={run} offset={offset} />
       {s.written ? (
         <>
           <div
@@ -333,7 +314,7 @@ export function Round({ v, run, offset }: { v: View; run: Run; offset: number })
               </div>
             ))}
           </div>
-          {active && mine && submit('clue')}
+          {myTurn && submit('clue')}
         </>
       ) : (
         <>
@@ -343,15 +324,19 @@ export function Round({ v, run, offset }: { v: View; run: Run; offset: number })
               ? 'Donnez un indice en un mot sur votre vocal externe.'
               : 'À voix haute, donnez un indice en un seul mot.'}
           </p>
-          {active && mine && s.timed && (
+          {myTurn && (
             <button className="primary" onClick={() => run({ type: 'next' }, current(r))}>
-              Indice donné <ArrowRight />
+              J’ai donné mon mot <ArrowRight />
             </button>
           )}
         </>
       )}
       {!active ? (
-        <p>Tu es éliminé. Tu peux suivre la fin de la manche.</p>
+        <p>
+          {me === s.master
+            ? 'Tu observes la partie.'
+            : 'Tu es éliminé. Tu peux suivre la fin de la manche.'}
+        </p>
       ) : !canPoll(r, s) ? (
         <p className="turnInfo">
           Vote après le premier tour · {r.turn} / {r.alive.length}
@@ -361,7 +346,7 @@ export function Round({ v, run, offset }: { v: View; run: Run; offset: number })
         <button aria-pressed={r.requests.includes(me)} onClick={() => run({ type: 'request' })}>
           <Hand />
           {r.requests.includes(me) ? 'Retirer ma demande' : 'Demander le vote'} ·{' '}
-          {r.requests.length}/{majority}
+          {r.requests.length}/{majority} demandes
         </button>
       ) : (
         <button onClick={() => setConfirm(true)}>

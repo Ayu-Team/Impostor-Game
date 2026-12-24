@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { ArrowLeftRight, Check, Plus, Trash2 } from 'lucide-react'
-import { pool, type Settings } from '../shared/game'
+import { pool, type Player, type Settings } from '../shared/game'
 import {
   cleanWord,
   MAX_PAIRS,
@@ -17,7 +17,11 @@ const storageKey = 'imposteur.paires.v1'
 function readPairs(book: Book): Pair[] {
   try {
     const value = JSON.parse(localStorage.getItem(storageKey) ?? '[]')
-    if (validPairs(value, book)) return value
+    if (Array.isArray(value)) {
+      const retained: Pair[] = []
+      for (const pair of value) if (validPairs([...retained, pair], book)) retained.push(pair)
+      return retained
+    }
   } catch {
     /* Le stockage du navigateur peut être désactivé. */
   }
@@ -27,10 +31,12 @@ function readPairs(book: Book): Pair[] {
 export function GameOptions({
   initial,
   capacity,
+  players,
   book,
   online,
   apply,
 }: {
+  players?: Player[]
   capacity: number
   initial: Settings
   book: Book
@@ -72,39 +78,76 @@ export function GameOptions({
     first.current?.scrollIntoView({ block: 'center' })
   }
   function save() {
-    if (pending) {
+    if (pending && !draft.master) {
       selectTab(1)
       warn('Ajoute la paire en cours ou vide les champs.')
       return
     }
-    if (!count) return
+    if (!count && !draft.master) return
     try {
       localStorage.setItem(storageKey, JSON.stringify(pairs))
     } catch {
       /* La liste reste disponible pour la partie. */
     }
-    apply(draft)
+    apply(
+      draft.master
+        ? { ...draft, customPairs: initial.customPairs, categories: initial.categories }
+        : draft,
+    )
   }
   return (
     <>
-      <Choice options={['Partie', 'Mots et catégories']} index={tab} select={selectTab} />
+      {!draft.master && (
+        <Choice options={['Partie', 'Mots et catégories']} index={tab} select={selectTab} />
+      )}
       {tab === 0 ? (
-        <Options capacity={capacity} settings={draft} change={change} online={online} />
+        <>
+          {online && players && (
+            <div className="roleOption stack tight">
+              <label className="include">
+                <input
+                  type="checkbox"
+                  checked={!!draft.master}
+                  onChange={() => change({ ...draft, master: draft.master ? '' : players[0].id })}
+                />
+                Maître du jeu
+              </label>
+              {draft.master && (
+                <label>
+                  Choisir le MJ
+                  <select
+                    value={draft.master}
+                    onChange={(e) => change({ ...draft, master: e.target.value })}
+                  >
+                    {players.map((p) => (
+                      <option key={p.id} disabled={!!p.away} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <p>
+                Le MJ choisit les mots et observe la partie. Il faut au moins trois autres joueurs.
+              </p>
+            </div>
+          )}
+          <Options capacity={capacity} settings={draft} change={change} online={online} />
+        </>
       ) : (
         <>
           <div>
             <div className="row">
               <strong>Catégories</strong>
-              <button
-                type="button"
-                className="textBtn"
-                onClick={() => select(selected.length === all.length ? [] : all)}
-              >
-                {selected.length === all.length ? 'Tout retirer' : 'Tout sélectionner'}
+              <button type="button" className="textBtn" onClick={() => select(all)}>
+                Tout cocher
+              </button>
+              <button type="button" className="textBtn" onClick={() => select([])}>
+                Tout décocher
               </button>
             </div>
             <div className="chips">
-              {all.map((name) => {
+              {all.map((name, index) => {
                 const active = selected.includes(name)
                 return (
                   <button
@@ -116,7 +159,7 @@ export function GameOptions({
                     }
                   >
                     {active && <Check size={14} />}
-                    {name}
+                    {name} ({book.categories[index].paires.length})
                   </button>
                 )
               })}
@@ -223,7 +266,7 @@ export function GameOptions({
         </>
       )}
       <div ref={footer} className="optionsFooter">
-        {(tab === 1 || !count) && (
+        {!draft.master && (tab === 1 || !count) && (
           <p role="status">
             {count === 0
               ? 'Choisis au moins une catégorie ou une paire.'
@@ -233,7 +276,7 @@ export function GameOptions({
             {mixed ? ' dont ' + pairs.length + ' à toi' : ''}
           </p>
         )}
-        <button type="button" className="primary" onClick={save} disabled={!count}>
+        <button type="button" className="primary" onClick={save} disabled={!count && !draft.master}>
           Appliquer
         </button>
       </div>

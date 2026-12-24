@@ -1,8 +1,16 @@
 import { matchesWord, validPairs, type Book, type Pair } from './words.js'
 export { normalize, type Book } from './words.js'
 export type Profile = { name: string; color: number }
-export type Player = Profile & { id: string; score: number; away?: number; waiting?: boolean }
+export type Player = Profile & {
+  id: string
+  score: number
+  away?: number
+  waiting?: boolean
+  absent?: boolean
+}
 export type Settings = {
+  lastChance: boolean
+  master: string
   near: boolean
   white: boolean
   written: boolean
@@ -26,6 +34,8 @@ export const palette = [
 ]
 export function defaults(book: Book): Settings {
   return {
+    lastChance: true,
+    master: '',
     near: true,
     white: false,
     written: true,
@@ -41,6 +51,8 @@ export function defaults(book: Book): Settings {
 export function validSettings(s: Settings, book: Book) {
   return (
     s &&
+    typeof s.lastChance === 'boolean' &&
+    typeof s.master === 'string' &&
     (!s.white || s.near) &&
     [s.near, s.white, s.written, s.timed, s.scoring].every((x) => typeof x === 'boolean') &&
     [15, 30, 45, 60].includes(s.seconds) &&
@@ -66,7 +78,18 @@ export function validProfile(p: Profile) {
   )
 }
 export type Round = {
-  phase: 'deal' | 'clues' | 'vote' | 'guess' | 'end'
+  order: string[]
+  lap: number
+  passed: string[]
+  outIds: string[]
+  idleAt: number
+  skips: string[]
+  paused?: number
+  back?: { id: string; until: number }
+  notice?: string
+  submitted?: number
+  reason?: string
+  phase: 'choose' | 'summary' | 'deal' | 'clues' | 'vote' | 'guess' | 'end'
   alive: string[]
   ready: string[]
   requests: string[]
@@ -84,7 +107,16 @@ export type Round = {
   guess?: string
 }
 export type Secret = { spy: string; white?: string; word: string; other: string }
-export type Game = { round: Round; secret: Secret; ballots: Record<string, string> }
+export type Game = {
+  round: Round
+  secret: Secret
+  ballots: Record<string, string>
+  queue: string[]
+  decisions: Record<string, boolean>
+  denied: string[]
+  cuts: Record<string, number>
+  bonus: boolean
+}
 export type Room = {
   code: string
   players: Player[]
@@ -102,13 +134,20 @@ export type Listing = {
 }
 export type View = Room & {
   waiting?: boolean
+  returnState?: 'pending' | 'refused' | 'eligible'
+  answered?: boolean
+  skipping?: boolean
   customCount: number
   me: string
   card?: string
   reveal?: Secret
 }
 export type Action =
-  | { type: 'ready' | 'request' | 'next' | 'start' | 'lobby' | 'leave' }
+  | {
+      type: 'ready' | 'request' | 'next' | 'start' | 'lobby' | 'leave' | 'back' | 'return' | 'skip'
+    }
+  | { type: 'approve'; value: boolean }
+  | { type: 'choose'; word: string; other: string }
   | { type: 'clue' | 'guess' | 'vote'; value: string }
   | { type: 'ban'; value: string }
   | { type: 'settings'; settings: Settings }
@@ -128,30 +167,47 @@ export function pool(settings: Settings, book: Book): Pair[] {
     .concat(settings.customPairs)
 }
 
+function drawRoles(ids: string[], white: boolean) {
+  const spy = ids[Math.floor(Math.random() * ids.length)],
+    others = ids.filter((id) => id !== spy)
+  return { spy, white: white ? others[Math.floor(Math.random() * others.length)] : undefined }
+}
 export function start(room: Room, book: Book, previous?: string): Game {
-  const ids = room.players.filter((p) => !p.waiting).map((p) => p.id)
+  const s = room.settings
+  const ids = room.players
+    .filter((p) => !p.waiting && !p.away && p.id !== s.master)
+    .map((p) => p.id)
   if (
-    ids.length < (room.settings.white ? 4 : 3) ||
+    ids.length < (s.white ? 4 : 3) ||
     ids.length > 8 ||
-    !validSettings(room.settings, book)
+    !validSettings(s, book) ||
+    (s.master &&
+      (!room.code || !room.players.some((p) => p.id === s.master && !p.away && !p.waiting)))
   )
     throw Error('Paramètres invalides')
-  const pick = <T>(a: T[]) => a[Math.floor(Math.random() * a.length)]
-  const pairs = pool(room.settings, book)
-  const fresh = pairs.filter((p) => !previous || !p.some((word) => matchesWord(previous, word)))
-  const pair = pick(fresh.length ? fresh : pairs)
-  const n = pick([0, 1])
-  const spy = pick(ids)
-  const secret: Secret = {
-    spy,
-    white: room.settings.white ? pick(ids.filter((id) => id !== spy)) : undefined,
-    word: pair[n],
-    other: room.settings.near ? pair[1 - n] : '',
+  const random = (n: number) => Math.floor(Math.random() * n)
+  for (let i = ids.length - 1; i > 0; i--) {
+    const j = random(i + 1)
+    ;[ids[i], ids[j]] = [ids[j], ids[i]]
   }
-  const first = pick(ids.map((_, i) => i))
+  const secret: Secret = {
+    ...(s.master ? { spy: '' } : drawRoles(ids, s.white)),
+    word: '',
+    other: '',
+  }
+  if (!s.master) {
+    const pairs = pool(s, book),
+      fresh = pairs.filter((p) => !previous || !p.some((w) => matchesWord(previous, w)))
+    const list = fresh.length ? fresh : pairs,
+      pair = list[random(list.length)],
+      i = random(2)
+    secret.word = pair[i]
+    secret.other = s.near ? pair[1 - i] : ''
+  }
   const round: Round = {
-    phase: 'deal',
-    alive: ids.slice(first).concat(ids.slice(0, first)),
+    phase: s.master ? 'choose' : 'deal',
+    order: ids,
+    alive: [...ids],
     ready: [],
     former: [],
     requests: [],
@@ -159,34 +215,81 @@ export function start(room: Room, book: Book, previous?: string): Game {
     clues: [],
     turn: 0,
     deadline: 0,
+    lap: 1,
+    passed: [],
+    outIds: [],
+    idleAt: 0,
+    skips: [],
   }
   room.round = round
-  return { round, secret, ballots: {} }
+  return { round, secret, ballots: {}, queue: [], denied: [], decisions: {}, cuts: {}, bonus: true }
 }
 export const cardFor = (game: Game, id: string) =>
   game.secret.white === id ? '' : game.secret.spy === id ? game.secret.other : game.secret.word
-// Only this projection crosses the network. The room never holds session tokens or ballots.
 export function project(room: Room, game: Game | undefined, me: string): View {
-  const waiting = !!room.players.find((p) => p.id === me)?.waiting
+  const member = room.players.find((p) => p.id === me)
+  const r = game?.round,
+    ended = r?.phase === 'end',
+    master = room.settings.master === me
+  const waiting = !!member?.waiting && !ended
+  const participant = !!member && !!r?.order.includes(me)
+  const visible = !!r && !waiting && (participant || master || ended)
+  const spectator = ended && (!participant || member?.waiting || member?.absent) && !master
+  const copy = visible && r ? { ...r, skips: [], guess: ended ? r.guess : undefined } : undefined
+  if (copy && spectator) {
+    copy.clues = []
+    delete copy.tally
+    delete copy.submitted
+  }
+  const eligible = member?.absent && game && waiting
   return {
-    ...room,
+    code: room.code,
+    players: room.players,
+    capacity: room.capacity,
+    me,
     waiting,
-    round: waiting ? undefined : room.round,
-    customCount: room.settings.customPairs.length,
+    round: copy,
+    returnState: eligible
+      ? game.denied.includes(me)
+        ? 'refused'
+        : game.queue.includes(me) || r?.back?.id === me
+          ? 'pending'
+          : 'eligible'
+      : undefined,
+    answered: r?.back ? Object.hasOwn(game!.decisions, me) : undefined,
+    skipping: r?.skips.includes(me),
+    customCount: room.settings.master ? 0 : room.settings.customPairs.length,
     settings: {
       ...room.settings,
       customPairs: !game && me === room.players[0]?.id ? room.settings.customPairs : [],
     },
-    me,
-    card: game && !waiting && game.round.phase !== 'end' ? cardFor(game, me) : undefined,
-    reveal: game?.round.phase === 'end' ? game.secret : undefined,
+    card:
+      visible && participant && !ended && r?.phase !== 'choose' && game
+        ? cardFor(game, me)
+        : undefined,
+    reveal: visible && (ended || (master && r?.phase !== 'choose')) ? game?.secret : undefined,
   }
 }
 export const current = (r: Round) => r.alive[r.turn % r.alive.length]
-export const canPoll = (r: Round, s: Settings) => !s.timed || r.turn >= r.alive.length
+export const canPoll = (r: Round, s: Settings) => !s.timed || r.lap > 1
+export const connected = (room: Room, r: Round) =>
+  r.alive.filter((id) => room.players.some((p) => p.id === id && !p.away && !p.waiting))
 function resume(r: Round, s: Settings, now: number) {
   r.phase = 'clues'
   r.deadline = s.timed ? now + s.seconds * 1000 : 0
+  r.idleAt = s.timed ? 0 : now + 60000
+  r.skips = []
+  delete r.paused
+}
+function advance(r: Round, s: Settings, now: number) {
+  const id = current(r)
+  r.passed.push(id)
+  r.turn++
+  if (r.turn % r.alive.length === 0) {
+    r.lap++
+    r.passed = []
+  }
+  resume(r, s, now)
 }
 function opponent(g: Game, id: string) {
   return id === g.secret.spy || id === g.secret.white
@@ -195,17 +298,27 @@ function finish(room: Room, g: Game, winner: NonNullable<Round['winner']>) {
   const r = g.round,
     s = room.settings
   r.phase = 'end'
+  r.requests = []
+  r.cast = []
+  r.skips = []
+  r.idleAt = 0
+  delete r.paused
+  delete r.back
+  g.queue = []
   r.winner = winner
   r.deadline = 0
   r.gains = {}
   const [base, bonus, escape, guess] = s.points
   for (const p of room.players) {
-    if (p.waiting) continue
+    if (p.waiting || !r.order.includes(p.id)) continue
     let points = 0
     if (s.scoring) {
       if (winner === 'group' && !opponent(g, p.id))
         points =
-          base + (room.code && r.out && g.ballots[p.id] === r.out && opponent(g, r.out) ? bonus : 0)
+          base +
+          (g.bonus && room.code && r.out && g.ballots[p.id] === r.out && opponent(g, r.out)
+            ? bonus
+            : 0)
       if (
         (winner === 'spy' && p.id === g.secret.spy) ||
         (winner === 'white' && p.id === g.secret.white) ||
@@ -230,87 +343,273 @@ function resolveSurvivors(room: Room, g: Game) {
   return true
 }
 
+function abort(room: Room, g: Game, reason: string, now: number) {
+  const r = g.round
+  r.phase = 'end'
+  r.reason = reason
+  r.deadline = now + 8000
+  r.gains = {}
+  r.cast = []
+  r.requests = []
+  r.skips = []
+  r.idleAt = 0
+  delete r.back
+  delete r.paused
+  g.queue = []
+  room.round = r
+}
 function beginVote(room: Room, g: Game, now: number) {
   const r = g.round
   r.phase = 'vote'
   r.deadline = room.code && room.settings.timed ? now + room.settings.poll * 1000 : 0
+  r.idleAt = 0
+  delete r.paused
+  r.skips = []
+  r.requests = []
+  r.cast = []
   g.ballots = {}
-  delete r.tally
   delete r.out
+  delete r.tally
   delete r.exposedWhite
+  delete r.submitted
   delete r.guess
 }
-
-// Retire définitivement un siège après le délai, sans redistribuer les cartes.
-export function withdraw(room: Room, g: Game, p: Player, now = Date.now()): boolean {
-  const r = g.round
-  if (p.waiting) return true
-  r.former.push(p)
-  if (r.phase === 'end') return true
-  const guessing = r.phase === 'guess' && r.exposed === p.id
-  if (!guessing && !r.alive.includes(p.id)) return true
-  const position = r.alive.indexOf(p.id)
-  const wasCurrent = current(r) === p.id
-  const wasDone = canPoll(r, room.settings)
-  const previousSize = r.alive.length
-  r.alive = r.alive.filter((id) => id !== p.id)
-  if (r.alive.length < 3 && r.phase !== 'guess') return false
-  if (guessing) {
-    delete r.exposed
-    if (!resolveSurvivors(room, g)) resume(r, room.settings, now)
-    return true
+function drop(r: Round, id: string) {
+  const i = r.alive.indexOf(id)
+  if (i < 0) return
+  const active = r.turn % r.alive.length
+  r.alive = r.alive.filter((x) => x !== id)
+  const next = active - Number(i < active)
+  if (next === r.alive.length) {
+    r.lap++
+    r.passed = []
   }
-  const i = r.turn % previousSize
-  r.turn = (wasDone && room.settings.timed ? r.alive.length : 0) + i - (position < i ? 1 : 0)
-  r.ready = r.ready.filter((id) => id !== p.id)
-  r.requests = r.requests.filter((id) => id !== p.id)
-  if (r.phase === 'guess') return r.alive.length >= 1
-  if (!r.alive.some((id) => opponent(g, id))) return false
-  if (r.phase === 'deal' && r.ready.length === r.alive.length) resume(r, room.settings, now)
-  if (r.phase === 'vote') {
-    delete g.ballots[p.id]
-    for (const id of r.alive) if (g.ballots[id] === p.id) delete g.ballots[id]
-    r.cast = Object.keys(g.ballots)
-    if (r.cast.length === r.alive.length) countVotes(room, g, now)
-  } else if (r.phase === 'clues') {
-    if (wasCurrent) resume(r, room.settings, now)
-    if (r.requests.length > r.alive.length / 2) beginVote(room, g, now)
-  }
-  return true
+  r.turn = next % Math.max(1, r.alive.length)
 }
-
 export function countVotes(room: Room, g: Game, now = Date.now()) {
   const r = g.round
   if (r.phase !== 'vote') return
   const tally: Record<string, number> = { '': 0 }
   for (const id of r.alive) tally[id] = 0
   for (const id of r.alive) tally[g.ballots[id] ?? '']++
-  const top = Math.max(...Object.values(tally))
+  const top = Math.max(...r.alive.map((id) => tally[id]))
   const leaders = r.alive.filter((id) => tally[id] === top)
   r.tally = tally
+  r.submitted = r.cast.length
   r.out = leaders.length === 1 && top > tally[''] ? leaders[0] : undefined
-  r.requests = []
   r.cast = []
+  r.requests = []
+  r.phase = 'summary'
+  r.deadline = now + 5500
+  if (r.out) {
+    r.outIds.push(r.out)
+    drop(r, r.out)
+  }
+  room.round = r
+}
+function afterVote(room: Room, g: Game, now: number) {
+  const r = g.round
   r.deadline = 0
   if (r.out) {
-    const next = current(r)
-    const index = r.alive.indexOf(next)
-    r.alive = r.alive.filter((id) => id !== r.out)
-    r.turn = r.alive.length + (next === r.out ? index % r.alive.length : r.alive.indexOf(next))
     if (opponent(g, r.out)) {
       r.exposedWhite = r.out === g.secret.white || !room.settings.near
-      r.exposed = r.out
-      r.phase = 'guess'
-      return
+      if (
+        (r.exposedWhite || room.settings.lastChance) &&
+        room.players.some((p) => p.id === r.out && !p.waiting)
+      ) {
+        r.exposed = r.out
+        r.phase = 'guess'
+        return
+      }
     }
     if (resolveSurvivors(room, g)) return
   }
   resume(r, room.settings, now)
 }
-export function act(room: Room, g: Game, id: string, a: Action, now = Date.now()): boolean {
+function restore(g: Game, p: Player) {
+  const r = g.round
+  delete p.waiting
+  delete p.absent
+  if (!r.order.includes(p.id) || r.outIds.includes(p.id)) return
+  const active = current(r)
+  const idx = r.order.indexOf(p.id)
+  const canPlay = idx > r.order.indexOf(active) && !r.passed.includes(p.id)
+  if (!canPlay && !r.passed.includes(p.id)) r.passed.push(p.id)
+  r.alive = r.order.filter((id) => id === p.id || r.alive.includes(id))
+  r.turn = r.alive.indexOf(active)
+  if (r.phase === 'deal') {
+    r.turn = 0
+    r.passed = []
+  } else if (!r.ready.includes(p.id)) r.ready.push(p.id)
+}
+function processReturn(room: Room, g: Game, now: number) {
+  const r = g.round
+  if (r.back) {
+    const p = room.players.find((x) => x.id === r.back!.id && !x.away)
+    if (p && now < r.back.until) return false
+    if (p) {
+      const votes = connected(room, r).map((id) => g.decisions[id])
+      const denied = votes.filter((v) => v === false).length > votes.filter(Boolean).length
+      if (denied) g.denied.push(p.id)
+      else restore(g, p)
+      r.notice = 'Retour de ' + p.name + (denied ? ' refusé.' : ' accepté.')
+    }
+    delete r.back
+    g.decisions = {}
+  }
+  while (g.queue.length) {
+    const id = g.queue.shift()!
+    if (room.players.some((p) => p.id === id && !p.away && p.absent)) {
+      r.back = { id, until: now + 10000 }
+      break
+    }
+  }
+  return true
+}
+// Une pause conserve le temps restant, y compris si plusieurs demandes se suivent.
+export function sync(room: Room, g: Game, now = Date.now()) {
+  const r = g.round
+  if (r.phase === 'deal' && r.alive.every((id) => r.ready.includes(id)))
+    resume(r, room.settings, now)
+  if (r.phase !== 'clues' && r.phase !== 'deal') return
+  if (r.back || g.queue.length) processReturn(room, g, now)
+  if (r.phase !== 'clues') return
+  const present = connected(room, r)
+  if (r.back || !present.includes(current(r))) {
+    if (r.paused === undefined) r.paused = now
+    return
+  }
+  if (r.paused !== undefined) {
+    const span = now - r.paused
+    if (r.deadline) r.deadline += span
+    if (r.idleAt) r.idleAt += span
+    delete r.paused
+  }
+  if (r.requests.length > r.alive.length / 2) beginVote(room, g, now)
+  else if (r.skips.filter((id) => present.includes(id)).length > (present.length - 1) / 2)
+    advance(r, room.settings, now)
+}
+
+function endDeparture(room: Room, g: Game, reason: 'quit' | 'expired' | 'ban', now: number) {
+  const r = g.round
+  if (reason === 'quit') {
+    g.bonus = false
+    finish(room, g, 'group')
+    r.reason = 'Le dernier intrus a abandonné. Victoire du groupe sans bonus de vote.'
+    r.deadline = now + 8000
+  } else
+    abort(
+      room,
+      g,
+      reason === 'ban'
+        ? 'Le dernier intrus a été exclu. Aucun point attribué.'
+        : 'Le dernier intrus a perdu la connexion. Aucun point attribué.',
+      now,
+    )
+}
+export function withdraw(
+  room: Room,
+  g: Game,
+  p: Player,
+  now = Date.now(),
+  reason: 'quit' | 'expired' | 'ban' = 'expired',
+) {
+  const r = g.round
+  if (
+    (r.order.includes(p.id) || p.id === room.settings.master) &&
+    !r.former.some((x) => x.id === p.id) &&
+    !room.players.includes(p)
+  )
+    r.former.push({ ...p, away: undefined })
+  g.queue = g.queue.filter((id) => id !== p.id)
+  if (r.phase === 'end' || p.waiting) {
+    sync(room, g, now)
+    return true
+  }
+  p.waiting = true
+  p.absent = true
+  if (r.phase === 'choose' && p.id === room.settings.master) return false
+  const guessing = r.phase === 'guess' && p.id === r.exposed
+  const canGuess =
+    r.phase === 'summary' &&
+    r.out === p.id &&
+    (room.settings.lastChance || p.id === g.secret.white || !room.settings.near)
+  if ((guessing || canGuess) && opponent(g, p.id) && !r.alive.some((id) => opponent(g, id))) {
+    endDeparture(room, g, reason, now)
+    return true
+  }
+  if (guessing) {
+    delete r.exposed
+    if (!resolveSurvivors(room, g)) resume(r, room.settings, now)
+  } else if (r.alive.includes(p.id)) {
+    const wasCurrent = current(r) === p.id
+    drop(r, p.id)
+    r.requests = r.requests.filter((x) => x !== p.id)
+    r.ready = r.ready.filter((x) => x !== p.id)
+    r.skips = r.skips.filter((x) => x !== p.id)
+    if (r.phase === 'choose') return r.alive.length >= (room.settings.white ? 4 : 3)
+    const intruder = opponent(g, p.id)
+    if (intruder && !r.alive.some((id) => opponent(g, id))) {
+      endDeparture(room, g, reason, now)
+      return true
+    }
+    if (r.alive.length < 3) {
+      abort(
+        room,
+        g,
+        'Il reste moins de trois joueurs après le départ de ' + p.name + '. Aucun point attribué.',
+        now,
+      )
+      return true
+    }
+    if (r.phase === 'vote') {
+      delete g.ballots[p.id]
+      for (const id of r.alive) if (g.ballots[id] === p.id) g.ballots[id] = ''
+      r.cast = r.cast.filter((x) => x !== p.id)
+      if (r.cast.length === r.alive.length) countVotes(room, g, now)
+    } else if (wasCurrent && r.phase === 'clues') resume(r, room.settings, now)
+  }
+  sync(room, g, now)
+  return true
+}
+function perform(room: Room, g: Game, id: string, a: Action, now: number) {
   const r = g.round,
-    s = room.settings
-  if (!a) return false
+    s = room.settings,
+    p = room.players.find((x) => x.id === id)
+  if (!a || !p || p.away || r.phase === 'end') return false
+  if (a.type === 'return') {
+    if (!p.absent || g.denied.includes(id) || g.queue.includes(id) || r.back?.id === id)
+      return false
+    if (id === s.master || r.outIds.includes(id)) restore(g, p)
+    else g.queue.push(id)
+    return true
+  }
+  if (p.waiting) return false
+  if (
+    a.type === 'approve' &&
+    r.back &&
+    r.alive.includes(id) &&
+    typeof a.value === 'boolean' &&
+    !Object.hasOwn(g.decisions, id)
+  ) {
+    g.decisions[id] = a.value
+    return true
+  }
+  if (r.back) return false
+  if (r.phase === 'choose' && id === s.master && a.type === 'choose') {
+    const valid = (w: string) =>
+      typeof w === 'string' &&
+      w.trim() === w &&
+      w.length >= 2 &&
+      w.length <= 30 &&
+      /[\p{L}\p{N}]/u.test(w) &&
+      !/[\p{Cc}\p{Cf}]/u.test(w)
+    if (!valid(a.word) || (s.near && (!valid(a.other) || matchesWord(a.other, a.word))))
+      return false
+    g.secret = { ...drawRoles(r.alive, s.white), word: a.word, other: s.near ? a.other : '' }
+    r.phase = 'deal'
+    return true
+  }
   if (
     r.phase === 'guess' &&
     id === r.exposed &&
@@ -331,7 +630,6 @@ export function act(room: Room, g: Game, id: string, a: Action, now = Date.now()
   if (!r.alive.includes(id)) return false
   if (r.phase === 'deal' && a.type === 'ready' && !r.ready.includes(id)) {
     r.ready.push(id)
-    if (r.ready.length === r.alive.length) resume(r, s, now)
     return true
   }
   if (
@@ -351,7 +649,18 @@ export function act(room: Room, g: Game, id: string, a: Action, now = Date.now()
     if (r.requests.length > r.alive.length / 2) beginVote(room, g, now)
     return true
   }
-  if (s.timed && current(r) !== id) return false
+  if (r.paused !== undefined) return false
+  if (
+    a.type === 'skip' &&
+    id !== current(r) &&
+    r.idleAt &&
+    now >= r.idleAt &&
+    !r.skips.includes(id)
+  ) {
+    r.skips.push(id)
+    return true
+  }
+  if (current(r) !== id) return false
   if (
     a.type === 'clue' &&
     s.written &&
@@ -361,34 +670,25 @@ export function act(room: Room, g: Game, id: string, a: Action, now = Date.now()
     if (matchesWord(a.value, cardFor(g, id))) return false
     r.clues.push({ id, text: a.value })
     r.clues = r.clues.slice(-100)
-  } else if (a.type !== 'next' || !s.timed || s.written) return false
-  r.turn++
-  resume(r, s, now)
+  } else if (a.type !== 'next' || s.written) return false
+  advance(r, s, now)
   return true
 }
-export function skipAbsent(room: Room, g: Game, now = Date.now()) {
-  const r = g.round
-  const present = r.alive.filter((id) => !room.players.some((p) => p.id === id && p.away))
-  if (!present.length || present.length === r.alive.length) return
-  if (r.phase === 'deal' && present.every((id) => r.ready.includes(id)))
-    resume(r, room.settings, now)
-  if (r.phase === 'vote' && present.every((id) => r.cast.includes(id))) countVotes(room, g, now)
-  if (r.phase !== 'clues' || !room.settings.timed) return
-  // Le vote peut avoir éliminé le dernier joueur connecté. Chercher sur un seul tour.
-  const next = r.alive.findIndex((_, i) => present.includes(r.alive[(r.turn + i) % r.alive.length]))
-  if (next > 0) {
-    r.turn += next
-    resume(r, room.settings, now)
-  }
+export function act(room: Room, g: Game, id: string, a: Action, now = Date.now()) {
+  const result = perform(room, g, id, a, now)
+  if (result) sync(room, g, now)
+  return result
 }
-
 export function tick(room: Room, g: Game, now = Date.now()) {
   const r = g.round
-  if (!r.deadline || now < r.deadline) return false
-  if (r.phase === 'vote') countVotes(room, g, now)
-  else {
-    r.turn++
-    resume(r, room.settings, now)
+  if (r.back && now >= r.back.until) {
+    sync(room, g, now)
+    return true
   }
+  if (r.paused !== undefined || !r.deadline || now < r.deadline || r.phase === 'end') return false
+  if (r.phase === 'vote') countVotes(room, g, now)
+  else if (r.phase === 'summary') afterVote(room, g, now)
+  else advance(r, room.settings, now)
+  sync(room, g, now)
   return true
 }

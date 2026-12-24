@@ -8,7 +8,7 @@ import {
   project,
   start,
   tick,
-  skipAbsent,
+  sync,
   withdraw,
   validProfile,
   validSettings,
@@ -35,12 +35,18 @@ type Session = {
 function inPlay(s: Session) {
   return !!s.game && s.game.round.phase !== 'end'
 }
+function reserved(s: Session) {
+  if (!inPlay(s)) return []
+  return Array.from(s.returning.values()).filter(
+    (item) => s.game?.round.former.some((p) => p.id === item.player.id) && item.player.absent,
+  )
+}
 function listing(s: Session): Listing {
   const { code, players, capacity } = s.room
   return {
     code,
     host: players[0].name,
-    count: players.length,
+    count: players.length + reserved(s).length,
     capacity,
     locked: !!s.password,
     playing: inPlay(s),
@@ -62,9 +68,18 @@ export function attach(http: Http, book: Book, grace = 10000) {
     } while (rooms.has(code))
     return code
   }
+  function lobby(s: Session) {
+    delete s.game
+    delete s.room.round
+    for (const p of s.room.players) {
+      delete p.waiting
+      delete p.absent
+    }
+    if (!s.room.players.some((p) => p.id === s.room.settings.master)) s.room.settings.master = ''
+  }
   function broadcast(s: Session, notice?: string) {
     const { room, game } = s
-    if (game && room.players.some((p) => p.away)) skipAbsent(room, game)
+    if (game) sync(room, game)
     if (!inPlay(s)) for (const p of room.players) delete p.waiting
     for (const [id, m] of s.members) {
       if (!m.socket) continue
@@ -76,7 +91,7 @@ export function attach(http: Http, book: Book, grace = 10000) {
     const { room, game } = s,
       member = s.members.get(p.id)
     if (!member) return
-    if (reason === 'expired') {
+    if (reason === 'expired' || (reason === 'quit' && inPlay(s))) {
       s.returning.set(member.token, {
         player: p,
         device: member.device,
@@ -93,11 +108,9 @@ export function attach(http: Http, book: Book, grace = 10000) {
       rooms.delete(room.code)
       return
     }
-    const aborted = game && !withdraw(room, game, p)
-    if (aborted) {
-      delete s.game
-      delete room.round
-    }
+    const aborted = game && !withdraw(room, game, p, Date.now(), reason)
+    if (!game && room.settings.master === p.id) room.settings.master = ''
+    if (aborted) lobby(s)
     const notice = p.name + (reason === 'ban' ? ' a été banni.' : ' a quitté le salon.')
     broadcast(s, notice + (aborted ? ' Retour au salon, la manche ne peut plus continuer.' : ''))
   }
@@ -111,7 +124,16 @@ export function attach(http: Http, book: Book, grace = 10000) {
       if (s.game && tick(s.room, s.game, p.away!)) broadcast(s)
       remove(s, p, 'expired')
     }
-    for (const [key, r] of s.returning) if (r.until <= now) s.returning.delete(key)
+    if (
+      s.game &&
+      s.game.round.phase === 'end' &&
+      s.game.round.deadline &&
+      s.game.round.deadline <= now
+    ) {
+      lobby(s)
+      broadcast(s)
+    }
+    for (const [key, r] of s.returning) if (!inPlay(s) && r.until <= now) s.returning.delete(key)
   }
   const clock = setInterval(() => {
     for (const s of rooms.values()) {
@@ -163,6 +185,16 @@ export function attach(http: Http, book: Book, grace = 10000) {
       s.members.set(p.id, { token: randomBytes(32).toString('hex'), device, socket })
       enter(s, p)
     }
+    function reenter(s: Session, p: Player) {
+      const r = s.game?.round
+      if (!r || !inPlay(s) || !r.former.some((x) => x.id === p.id))
+        return admit(s, p.name, p.color, p.score)
+      r.former = r.former.filter((x) => x.id !== p.id)
+      p.waiting = true
+      s.room.players.push(p)
+      s.members.set(p.id, { token: randomBytes(32).toString('hex'), device, socket })
+      enter(s, p)
+    }
     const blocked = (s: Session, name: string) =>
       s.banned.has('device:' + device) || s.banned.has('name:' + normalize(name))
     socket.on('list', () => {
@@ -193,8 +225,11 @@ export function attach(http: Http, book: Book, grace = 10000) {
         return socket.emit('expired', 'Le salon est désormais complet.')
       if (s.room.players.some((p) => normalize(p.name) === normalize(late.player.name)))
         return socket.emit('expired')
+      const held = reserved(s)
+      if (!held.includes(late) && s.room.players.length + held.length >= s.room.capacity)
+        return socket.emit('expired', 'Salon complet pour cette manche.')
       s.returning.delete(ticket.token)
-      admit(s, late.player.name, late.player.color, late.player.score)
+      reenter(s, late.player)
     })
     socket.on('enter', (req: Join) => {
       if (session) return
@@ -235,29 +270,55 @@ export function attach(http: Http, book: Book, grace = 10000) {
       for (const [token, r] of s.returning)
         if (r.device === device && normalize(r.player.name) === normalize(name)) {
           s.returning.delete(token)
-          return admit(s, name, color, r.player.score)
+          return reenter(s, r.player)
         }
+      const held = reserved(s)
+      if (held.some((x) => normalize(x.player.name) === normalize(name)))
+        return fail('Ce pseudo est réservé pour cette manche.')
+      if (list.length + held.length >= s.room.capacity)
+        return fail('Les places restantes sont réservées pour cette manche.')
       admit(s, name, color)
     })
     function depart(voluntary: boolean) {
       const s = session
       session = undefined
       if (!s || s.members.get(id)?.socket !== socket) return
+      expire(s)
       if (s.game && tick(s.room, s.game)) broadcast(s)
       const p = s.room.players.find((p) => p.id === id)!
       delete s.members.get(id)!.socket
-      if (voluntary && (!inPlay(s) || p.waiting)) return remove(s, p, 'quit')
+      if (voluntary) return remove(s, p, 'quit')
+      const g = s.game
+      if (inPlay(s) && g && !p.waiting) {
+        if (g.round.phase === 'choose' && p.id === s.room.settings.master) lobby(s)
+        else if ((g.cuts[id] ?? 0) >= 3) return remove(s, p, 'expired')
+        else g.cuts[id] = (g.cuts[id] ?? 0) + 1
+      }
       p.away = Date.now() + grace
       broadcast(s)
     }
     socket.on('act', (a: Action) => {
       if (!session || !a || session.members.get(id)?.socket !== socket) return
-      const s = session,
-        { room, game } = s
+      const s = session
+      expire(s)
+      const { room, game } = s
       if (a.type === 'leave') return depart(true)
-      if (room.players.find((p) => p.id === id)?.waiting)
-        return fail('Tu participeras à la prochaine manche.')
+      if (game && tick(room, game)) {
+        broadcast(s)
+        if (!['lobby', 'back', 'ban', 'return'].includes(a.type)) return
+      }
       const host = room.players[0].id === id
+      const player = room.players.find((p) => p.id === id)!
+      if (host && a.type === 'lobby' && game) {
+        lobby(s)
+        return broadcast(s, 'Retour au salon.')
+      }
+      if (game && inPlay(s) && a.type === 'back' && !player.waiting) {
+        if (!withdraw(room, game, player, Date.now(), 'quit')) lobby(s)
+        return broadcast(s)
+      }
+      if (player.waiting && a.type !== 'return' && !(host && a.type === 'ban'))
+        return fail('Tu participeras à la prochaine manche.')
       if (host && a.type === 'ban' && a.value !== id) {
         const p = room.players.find((p) => p.id === a.value)
         if (!p) return fail('Joueur introuvable.')
@@ -271,9 +332,15 @@ export function attach(http: Http, book: Book, grace = 10000) {
         return
       }
       if (host && a.type === 'settings' && !game) {
-        if (!validSettings(a.settings, book) || (a.settings.white && room.capacity < 4))
+        if (
+          !validSettings(a.settings, book) ||
+          (a.settings.white && room.capacity < 4) ||
+          (a.settings.master && !room.players.some((p) => p.id === a.settings.master))
+        )
           return fail('Vérifie les options du salon.')
         const {
+          master,
+          lastChance,
           near,
           white,
           written,
@@ -286,6 +353,8 @@ export function attach(http: Http, book: Book, grace = 10000) {
           customPairs,
         } = a.settings
         room.settings = {
+          master,
+          lastChance,
           near,
           white,
           written,
@@ -298,24 +367,27 @@ export function attach(http: Http, book: Book, grace = 10000) {
           customPairs,
         }
       } else if (host && a.type === 'start' && !inPlay(s)) {
-        const present = room.players.filter((p) => !p.away)
+        const master = room.settings.master
+        if (master && !room.players.some((p) => p.id === master && !p.away))
+          return fail('Choisis un maître du jeu connecté.')
+        const present = room.players.filter((p) => !p.away && p.id !== master)
         if (present.length < (room.settings.white ? 4 : 3))
           return fail('Pas assez de joueurs connectés.')
         // Un joueur absent au lancement n’a pas de carte pour cette manche.
-        for (const p of room.players) p.waiting = !!p.away
+        for (const p of room.players) {
+          p.waiting = !!p.away
+          delete p.absent
+        }
         s.game = start(room, book, s.lastWord)
-        s.lastWord = s.game.secret.word
-      } else if (host && a.type === 'lobby' && game?.round.phase === 'end') {
-        delete s.game
-        delete room.round
+        if (!master) s.lastWord = s.game.secret.word
       } else if (game) {
-        if (tick(room, game)) return broadcast(s)
         if (!act(room, game, id, a))
           return fail(
             a.type === 'clue'
               ? 'Donne un seul mot, différent de ta carte.'
               : 'Action impossible pour le moment.',
           )
+        if (a.type === 'choose') s.lastWord = game.secret.word
       } else return fail('Action impossible pour le moment.')
       broadcast(s)
     })
