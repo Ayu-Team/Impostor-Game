@@ -79,6 +79,7 @@ export function attach(http: Http, book: Book, grace = 10000) {
   }
   function broadcast(s: Session, notice?: string) {
     const { room, game } = s
+    if (!game && room.players.length < 4) room.settings.master = ''
     if (game) sync(room, game)
     if (!inPlay(s)) for (const p of room.players) delete p.waiting
     for (const [id, m] of s.members) {
@@ -97,10 +98,6 @@ export function attach(http: Http, book: Book, grace = 10000) {
         device: member.device,
         until: Date.now() + 3600000,
       })
-    }
-    if (room.players[0].id === p.id) {
-      room.settings.customPairs = []
-      if (!room.settings.categories.length) room.settings.categories = defaults(book).categories
     }
     s.members.delete(p.id)
     room.players = room.players.filter((x) => x.id !== p.id)
@@ -333,11 +330,13 @@ export function attach(http: Http, book: Book, grace = 10000) {
       }
       if (host && a.type === 'settings' && !game) {
         if (
-          !validSettings(a.settings, book) ||
-          (a.settings.white && room.capacity < 4) ||
-          (a.settings.master && !room.players.some((p) => p.id === a.settings.master))
+          !validSettings(a.settings, book, true) ||
+          (a.settings.white && room.capacity < (a.settings.master ? 5 : 4)) ||
+          (a.settings.master && !room.players.some((p) => p.id === a.settings.master && !p.away))
         )
           return fail('Vérifie les options du salon.')
+        if (a.settings.master && room.players.filter((p) => !p.away).length < 4)
+          return fail('Il faut quatre personnes connectées pour désigner un maître du jeu.')
         const {
           master,
           lastChance,
@@ -350,7 +349,6 @@ export function attach(http: Http, book: Book, grace = 10000) {
           scoring,
           points,
           categories,
-          customPairs,
         } = a.settings
         room.settings = {
           master,
@@ -364,7 +362,7 @@ export function attach(http: Http, book: Book, grace = 10000) {
           scoring,
           points,
           categories,
-          customPairs,
+          customPairs: [],
         }
       } else if (host && a.type === 'start' && !inPlay(s)) {
         const master = room.settings.master

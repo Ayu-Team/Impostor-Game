@@ -19,6 +19,7 @@ import {
   WifiOff,
   ChevronRight,
   Clock3,
+  ScrollText,
 } from 'lucide-react'
 import '@fontsource/lilita-one/latin-400.css'
 import '@fontsource/nunito/latin-700.css'
@@ -41,6 +42,7 @@ import { Round } from './Round'
 import { Avatar, Choice, Costumes, Identity, Modal, Rules } from './ui'
 import { Directory, Roster, ConfirmBan, Waiting, Away } from './Salon'
 import { GameOptions } from './GameOptions'
+import { MasterWords } from './MasterWords'
 
 const invite = new URLSearchParams(location.search).get('salon')?.toUpperCase().slice(0, 5) ?? ''
 import { saved, readJson } from './storage'
@@ -100,6 +102,9 @@ function App({ book }: { book: Book }) {
     if (phase === 'deal' || phase === 'vote' || phase === 'guess') void sound(phase)
     close()
   }, [phase, v?.code, v?.waiting])
+  useEffect(() => {
+    if (modal === 'masterWords' && v?.settings.master !== v?.me) close()
+  }, [modal, v?.settings.master, v?.me])
   function quit() {
     leave(true)
     close()
@@ -389,6 +394,12 @@ function App({ book }: { book: Book }) {
         </button>
       )}
       {configText}
+      {config.master && <p>Mots personnalisés du MJ uniquement</p>}
+      {config.master === v.me && (
+        <button onClick={() => open('masterWords')}>
+          <ScrollText /> Préparer mes mots
+        </button>
+      )}
       {!host && !config.master && config.categories.length > 0 && (
         <p>{config.categories.join(' · ')}</p>
       )}
@@ -538,6 +549,11 @@ function App({ book }: { book: Book }) {
               close()
             }}
           />
+        </Modal>
+      )}
+      {modal === 'masterWords' && v?.code && v.settings.master === v.me && !phase && !v.waiting && (
+        <Modal title="Mes mots personnalisés" close={close}>
+          <MasterWords key={String(v.settings.near)} v={v} close={close} />
         </Modal>
       )}
       {modal === 'invite' && (

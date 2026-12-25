@@ -91,14 +91,37 @@
 }
 .master {
   background: #1d103f;
-  display: flex;
-  align-items: center;
-  gap: 10px;
   margin-bottom: 12px;
   color: var(--yellow);
+  text-align: left;
 }
-.master div {
-  min-width: 0;
+.master summary {
+  cursor: pointer;
+  font-weight: 900;
+}
+.master summary svg {
+  vertical-align: middle;
+  margin: 0 4px;
+}
+.masterCard {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 9px;
+  border-top: 1px solid #c7a6fd33;
+  margin-top: 6px;
+  padding-top: 6px;
+  color: #fff;
+  font-size: 0.94rem;
+}
+.masterCard b:last-child {
+  text-align: right;
+  color: #ffe997;
+}
+.masterCard span {
+  display: block;
+  color: #ffacc1;
+  font-size: 0.8rem;
 }
 .flowFooter {
   margin: 18px auto 0;

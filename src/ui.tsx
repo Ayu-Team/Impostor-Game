@@ -106,7 +106,7 @@ export function Rules() {
         [
           Eye,
           'Maître du jeu',
-          'En ligne, dès quatre personnes, le MJ choisit les mots et observe sans voter ni marquer de points.',
+          'Dès quatre personnes en ligne, l’hôte peut désigner un MJ ou le devenir. Seul le MJ prépare la liste de mots. Le jeu tire au sort dans cette liste. Le MJ voit les cartes de chacun sans jouer, voter ni marquer de points.',
         ],
         [
           Timer,

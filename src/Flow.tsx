@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Check, CheckCheck, Vote, WifiOff, UserRoundX, ScrollText } from 'lucide-react'
-import { current, type View } from '../shared/game'
-import { matchesWord } from '../shared/words'
+import { cardFor, current, type View } from '../shared/game'
+import { MasterWords } from './MasterWords'
 import { Avatar } from './ui'
 import type { Run } from './useGame'
 import './flow.css'
@@ -177,74 +177,45 @@ export function VoteSummary({ v, offset }: Omit<Props, 'run'>) {
   )
 }
 export function Choose({ v, run }: Pick<Props, 'v' | 'run'>) {
-  const [word, set] = useState(''),
-    [other, change] = useState('')
-  const s = v.settings
-  if (v.me !== s.master)
+  const { master } = v.settings
+  if (v.me !== master)
     return (
       <div className="stack center">
-        <Avatar color={player(v, s.master).color} size={90} />
-        <h2>{player(v, s.master).name} choisit les mots…</h2>
+        <Avatar color={player(v, master).color} size={90} />
+        <h2>{player(v, master).name} prépare les mots…</h2>
       </div>
     )
-  const a = word.trim(),
-    b = other.trim()
   return (
-    <form
-      className="stack"
-      onSubmit={(e) => {
-        e.preventDefault()
-        run({ type: 'choose', word: a, other: b })
-      }}
-    >
+    <div className="stack">
       <small>Maître du jeu</small>
-      <h2>À toi de choisir</h2>
-      <label>
-        Mot du groupe
-        <input
-          required
-          minLength={2}
-          maxLength={30}
-          autoComplete="off"
-          value={word}
-          onChange={(e) => set(e.target.value)}
-        />
-      </label>
-      {s.near && (
-        <label>
-          Mot de l’imposteur
-          <input
-            required
-            minLength={2}
-            maxLength={30}
-            autoComplete="off"
-            value={other}
-            onChange={(e) => change(e.target.value)}
-          />
-        </label>
-      )}
-      <p>De 2 à 30 caractères par mot.{s.near ? ' Choisis deux mots différents.' : ''}</p>
-      <button
-        className="primary"
-        disabled={a.length < 2 || (s.near && (b.length < 2 || matchesWord(a, b)))}
-      >
-        Distribuer les cartes
-      </button>
-    </form>
+      <h2>Mes mots personnalisés</h2>
+      <MasterWords v={v} run={run} />
+    </div>
   )
 }
 export function Master({ v }: { v: View }) {
   const secret = v.reveal!
+  const r = v.round!
   return (
-    <div className="master">
-      <ScrollText size={22} />
-      <div>
-        <b>Groupe · {secret.word}</b>
-        <p>
-          {player(v, secret.spy).name} · {secret.other || 'Mister White'}
-          {secret.white && ' • ' + player(v, secret.white).name + ' · Mister White'}
-        </p>
-      </div>
-    </div>
+    <details className="master" open>
+      <summary>
+        <ScrollText size={19} aria-hidden /> Cartes des joueurs
+      </summary>
+      {r.order.map((id) => {
+        const p = player(v, id)
+        const word = cardFor({ secret }, id)
+        const absent = !r.alive.includes(id) && !r.outIds.includes(id)
+        return (
+          <div className="masterCard" key={id}>
+            <Avatar color={p.color} size={33} />
+            <b>
+              {p.name}
+              {(!word || id === secret.spy) && <span>{word ? 'Imposteur' : 'Mister White'}</span>}
+            </b>
+            <b>{absent ? 'Absent' : word || 'Sans mot'}</b>
+          </div>
+        )
+      })}
+    </details>
   )
 }

@@ -57,9 +57,11 @@ Pour jouer avec les deux intrus, choisissez **Mot proche** et cochez **Ajouter M
 
 ### Maître du jeu
 
-Dans les options en ligne, l’hôte peut désigner un MJ, y compris lui-même. Prévoyez au moins quatre personnes, ou cinq avec deux intrus. Le MJ choisit les mots à chaque partie, de 2 à 30 caractères chacun. En variante Sans mot, seul le mot du groupe est requis. Le serveur attribue les rôles.
+Dès **quatre personnes connectées** dans le salon, l’hôte peut ouvrir **Options de partie → Maître du jeu** et désigner un invité ou se désigner lui-même. Il faut au moins trois joueurs en plus du MJ, ou quatre avec deux intrus.
 
-Le MJ peut suivre les indices, les mots et les identités des intrus. Il ne joue pas, ne vote pas et ne marque aucun point. Son départ avant la validation des mots ramène le groupe au salon. Après validation, la partie continue.
+**Seul le MJ peut ajouter des mots en ligne.** Avec un MJ, le serveur tire exclusivement dans sa liste privée. Sans MJ, il utilise les catégories du dictionnaire choisies par l’hôte.
+
+Le MJ suit les indices et voit la carte de chaque joueur, y compris l’identité des intrus. Il ne joue pas, ne vote pas et ne marque aucun point, même s’il est aussi l’hôte. S’il quitte la partie avant le tirage, le groupe revient au salon. Après le tirage, la partie continue.
 
 ### Départs et retours
 
@@ -87,9 +89,10 @@ Le MJ peut suivre les indices, les mots et les identités des intrus. Il ne joue
 | Durée d'un indice | 15, 30, 45 ou 60 s | 30 s |
 | Durée du vote (en ligne) | 30, 45, 60 ou 90 s | 45 s |
 | Dernière chance de l’imposteur | Oui / Non | Oui |
-| Maître du jeu en ligne | Un membre du salon | Désactivé |
+| Maître du jeu en ligne | L’hôte ou un invité, dès 4 personnes | Désactivé |
 | Scores | Activés / Désactivés | Activés |
-| Catégories de mots | Une ou plusieurs, ou paires personnalisées seules | Toutes |
+| Mots en ligne | Catégories du jeu sans MJ, liste privée uniquement avec MJ | Toutes les catégories |
+| Mots en local | Catégories du jeu, paires personnalisées ou les deux | Toutes les catégories |
 
 L’ordre est mélangé au début de chaque partie et reste fixe. La frise indique le tour, les passages, les demandes et les votes. En vocal, utilisez **J’ai donné mon mot**. En rythme **chronométré**, attendez un tour complet pour demander le vote. En **Libre**, les tours restent obligatoires sans chrono et le vote peut être demandé à tout moment. Après 60 secondes d’inactivité, plus de la moitié des autres joueurs connectés doivent demander le passage du tour. En local, confirmez cette majorité à main levée.
 
@@ -145,13 +148,20 @@ Le secret de dépôt `RENDER_DEPLOY_HOOK_URL` contient le lien privé du service
 
 Le jeu propose **679 paires dans 25 thèmes**, avec au moins 25 paires dans chaque thème, dont 40 en Jeux vidéo et 60 en Animé. Les compteurs des options indiquent le nombre de paires disponibles pour chaque thème.
 
-### Dans le jeu
+### En ligne, avec un maître du jeu
+
+1. Une fois désigné, le MJ ouvre **Préparer mes mots** dans le salon. Il peut aussi attendre que l’hôte lance la partie.
+2. En **Mot proche**, saisissez le mot du groupe puis celui de l’imposteur et cliquez sur **Ajouter la paire**. En **Sans mot**, ajoutez uniquement des mots pour le groupe. Mister White reste sans mot dans les deux variantes.
+3. Préparez de 1 à 50 entrées de 2 à 30 caractères par mot. Chaque variante dispose de sa propre liste dans l’onglet du MJ pour les revanches.
+4. Une fois la partie lancée, le MJ choisit **Tirer au sort et distribuer**. Le serveur vérifie la liste, tire une entrée et attribue les rôles. Si la liste est vide, la distribution attend le MJ.
+
+### En local, sur un seul appareil
 
 1. Dans **Options de partie → Mots et catégories**, saisissez un mot et un mot proche. Les noms composés sont acceptés.
 2. Choisissez **Ajouter la paire** pour chaque duo, puis **Appliquer**. La liste contient jusqu'à 50 paires de 40 caractères par mot. Les doublons sont refusés, même dans l'ordre inverse.
 3. Laissez les catégories souhaitées actives pour mélanger les deux sources. Pour jouer seulement avec vos mots, cochez **Inclure mes paires dans le tirage** et choisissez **Tout décocher** dans les catégories.
 
-La liste est conservée sur cet appareil. Dans un nouveau salon, l'hôte peut la réactiver. Les invités voient seulement le nombre de paires personnalisées. Si l'hôte quitte définitivement le salon, sa liste est retirée du salon.
+La liste locale est conservée sur cet appareil. Elle reste indépendante des listes du MJ en ligne.
 
 Chaque paire sélectionnée a le même poids au tirage. Le jeu évite de répéter le mot précédent si possible. Les deux mots peuvent échanger leurs rôles. Mister White ne reçoit aucun des deux. Les réponses acceptent les différences de casse, d'accents et d'espacement, ainsi que certaines variantes comme Kirua et Killua.
 

@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import { setTimeout as delay } from 'node:timers/promises'
 
 const book = JSON.parse(readFileSync('public/data/mots.json', 'utf8'))
-async function group(t: TestContext, n: number) {
+async function group(t: TestContext, n: number, capacity = 8) {
   const http = createServer()
   const server = attach(http, book, 900)
   await new Promise<void>((resolve) => http.listen(0, '127.0.0.1', resolve))
@@ -50,6 +50,7 @@ async function group(t: TestContext, n: number) {
   for (let i = 0; i < n; i++) {
     actors[i].emit('enter', {
       mode: i ? 'join' : 'create',
+      capacity,
       profile: { name: 'Alice' + i, color: i },
       password: '',
       code: tickets[0]?.code,
@@ -105,13 +106,77 @@ for (const n of [3, 8])
         },
       )
     }
+test(
+  'Socket.IO • seul le MJ nommé par l’hôte fournit les mots et voit la distribution',
+  { timeout: 15000 },
+  async (t) => {
+    const { views, actors, send, wait } = await group(t, 4, 4)
+    const master = views[2].me
+    const settings = { ...views[0].settings, master }
+    const pairs: [string, string][] = [
+      ['Aube secrète', 'Crépuscule secret'],
+      ['Île cachée', 'Archipel caché'],
+    ]
+    async function refuse(i: number, action: Action) {
+      const notice = new Promise<string>((resolve) => actors[i].once('notice', resolve))
+      send(i, action)
+      assert.ok(await notice)
+    }
+    await refuse(2, { type: 'settings', settings })
+    await refuse(0, { type: 'settings', settings: { ...settings, white: true } })
+    await refuse(0, { type: 'settings', settings: { ...settings, customPairs: pairs } })
+    send(0, { type: 'settings', settings })
+    await wait(() => views.every((v) => v.settings.master === master))
+    send(0, { type: 'start' })
+    await wait(() => views.every((v) => v.round?.phase === 'choose'))
+    await refuse(0, { type: 'choose', pairs })
+    await refuse(1, { type: 'choose', pairs })
+    await refuse(2, { type: 'choose', pairs: [] })
+    for (const v of views) {
+      assert.equal(v.round?.phase, 'choose')
+      assert.equal(v.card, undefined)
+      assert.equal(v.reveal, undefined)
+    }
+    send(2, { type: 'choose', pairs })
+    await wait(() => views.every((v) => v.round?.phase === 'deal'))
+    const secret = views[2].reveal!
+    assert.ok(pairs.some(([word, other]) => word === secret.word && other === secret.other))
+    assert.notEqual(secret.spy, master)
+    for (const v of views) {
+      assert.deepEqual(v.settings.customPairs, [])
+      assert.ok(!v.round!.order.includes(master))
+      const expected =
+        v.me === master ? undefined : v.me === secret.spy ? secret.other : secret.word
+      assert.equal(v.card, expected)
+      if (v.me !== master) assert.equal(v.reveal, undefined)
+      for (const word of pairs.flat()) {
+        if (word !== expected && !(v.me === master && [secret.word, secret.other].includes(word)))
+          assert.ok(!JSON.stringify(v).includes(word))
+      }
+    }
+    await refuse(2, { type: 'choose', pairs })
+    await refuse(2, { type: 'ready' })
+    for (const i of [0, 1, 3]) send(i, { type: 'ready' })
+    await wait(() => views.every((v) => v.round?.phase === 'clues'))
+    assert.deepEqual(views[2].reveal, secret)
+    send(0, { type: 'lobby' })
+    await wait(() => views.every((v) => !v.round))
+    for (const v of views) {
+      assert.equal(v.reveal, undefined)
+      for (const word of pairs.flat()) assert.ok(!JSON.stringify(v).includes(word))
+    }
+    send(1, { type: 'leave' })
+    await wait(() => views[0].players.length === 3)
+    assert.equal(views[0].settings.master, '')
+  },
+)
 test('Hôte au salon, arrêt sans points, retour en jeu et transfert à la sortie', async (t) => {
   const { views, send, start, wait, actors } = await group(t, 5)
   // Pour éviter tout tirage dépendant du hasard, le premier essai utilise le MJ.
   send(0, { type: 'settings', settings: { ...views[0].settings, master: views[0].me } })
   send(0, { type: 'start' })
   await wait(() => views[0].round?.phase === 'choose')
-  send(0, { type: 'choose', word: 'Erable', other: 'Chêne' })
+  send(0, { type: 'choose', pairs: [['Erable', 'Chêne']] })
   await wait(() => views[1].round?.phase === 'deal')
   send(0, { type: 'back' })
   await wait(() => !!views[0].waiting)

@@ -784,6 +784,9 @@ summary {
   border-top: 1px solid #c7a6fd33;
   padding: 5px 0;
 }
+.pairLine.solo {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
 .pairLine button {
   padding: 7px;
   min-height: 34px;

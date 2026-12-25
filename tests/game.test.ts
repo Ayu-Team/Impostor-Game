@@ -165,14 +165,14 @@ test('pas de bonus en local, scores désactivables', () => {
   }
 })
 
-test('les paires ajoutées rejoignent les catégories choisies sans croiser les mots', () => {
+test('en local les paires ajoutées rejoignent les catégories choisies sans croiser les mots', () => {
   const customPairs: Pair[] = [
     ['Lune', 'Soleil'],
     ['Mars', 'Vénus'],
   ]
   const settings = { ...defaults(book), categories: ['Lieux'], customPairs }
   assert.deepEqual(pool(settings, book), [...book.categories[0].paires, ...customPairs])
-  const { room } = setup(3, { categories: [], customPairs })
+  const { room } = setup(3, { categories: [], customPairs }, '')
   for (const previous of ['Mars', 'Vénus']) {
     const { secret } = start(room, book, previous)
     assert.deepEqual(new Set([secret.word, secret.other]), new Set(customPairs[0]))
@@ -362,14 +362,91 @@ test('dernière chance désactivée en ligne et en local, bilan visible cinq sec
     assert.equal(r.exposed, undefined)
   }
 })
+test('le serveur tire uniquement dans la liste du MJ, en préservant les deux colonnes', (t) => {
+  let draw = 0
+  t.mock.method(Math, 'random', () => draw)
+  for (const near of [true, false]) {
+    const { room } = setup(4, { master: '1', near })
+    const pairs: Pair[] = [
+      ['Aube secrète', near ? 'Crépuscule secret' : ''],
+      ['Île cachée', near ? 'Archipel caché' : ''],
+    ]
+    for (const index of [0, 1]) {
+      draw = index === 0 ? 0 : 0.999
+      const g = start(room, book)
+      assert.equal(g.round.phase, 'choose')
+      assert.ok(act(room, g, '1', { type: 'choose', pairs }))
+      assert.deepEqual([g.secret.word, g.secret.other], pairs[index])
+      assert.equal(g.round.alive.length, 3)
+      assert.ok(g.round.alive.includes(g.secret.spy))
+      for (const id of g.round.alive) {
+        assert.equal(project(room, g, id).card, pairs[index][Number(id === g.secret.spy)])
+      }
+      const next = start(room, book, g.secret.word)
+      assert.ok(act(room, next, '1', { type: 'choose', pairs }))
+      assert.deepEqual([next.secret.word, next.secret.other], pairs[1 - index])
+    }
+  }
+})
+test('une liste MJ vide, incorrecte, trop longue ou contenant un doublon ne distribue rien', () => {
+  for (const near of [true, false]) {
+    const { room, g, r } = setup(4, { master: '2', near })
+    const other = near ? 'Saturne' : ''
+    const pairs: Pair[] = Array.from({ length: 50 }, (_, i) => ['A' + i, near ? 'B' + i : ''])
+    const invalid: unknown[] = [
+      null,
+      undefined,
+      'Jupiter',
+      [],
+      [null],
+      [['Jupiter']],
+      [[2, other]],
+      [['X', other]],
+      [['J'.repeat(31), other]],
+      [['  Jupiter', other]],
+      [['Jup\niter', other]],
+      [
+        ['Jupiter', other],
+        ['JUPITER', other],
+      ],
+      [
+        ['Jupiter', other],
+        ['', other],
+      ],
+      [...pairs, ['Dernier', other]],
+    ]
+    if (near)
+      invalid.push(
+        [['Jupiter', '']],
+        [['Jupiter', 'X']],
+        [['Jupiter', 'S'.repeat(31)]],
+        [['Jupiter', 'jupiter']],
+        [
+          ['Jupiter', 'Saturne'],
+          ['SATURNE', 'JUPITER'],
+        ],
+      )
+    else invalid.push([['Jupiter', 'Saturne']])
+    for (const list of invalid) {
+      assert.equal(act(room, g, '2', { type: 'choose', pairs: list as Pair[] }), false)
+      assert.equal(r.phase, 'choose')
+      for (const p of room.players) {
+        const view = project(room, g, p.id)
+        assert.equal(view.card, undefined)
+        assert.equal(view.reveal, undefined)
+      }
+    }
+    pairs[0] = ['J'.repeat(30), near ? 'S'.repeat(30) : '']
+    assert.equal(act(room, g, '2', { type: 'choose', pairs }), true)
+  }
+})
 test('MJ seul habilité, vue privée, aucun rôle actif ni point, départ après le choix', () => {
   for (const near of [true, false]) {
     const { room, g, r } = setup(4, { master: '0', near, timed: false })
-    const pick = { type: 'choose', word: 'Jupiter', other: 'Saturne' } as const
-    assert.ok(!act(room, g, '1', pick))
-    assert.ok(!act(room, g, '0', { ...pick, word: 'X' }))
-    if (near) assert.ok(!act(room, g, '0', { ...pick, other: 'jupiter' }))
-    assert.ok(act(room, g, '0', pick))
+    const pairs: Pair[] = [['Jupiter', near ? 'Saturne' : '']]
+    assert.ok(!act(room, g, '1', { type: 'choose', pairs }))
+    assert.ok(act(room, g, '0', { type: 'choose', pairs }))
+    assert.equal(g.secret.word, 'Jupiter')
     const spy = g.secret.spy
     assert.ok(r.order.includes(spy))
     assert.equal(project(room, g, '0').card, undefined)
@@ -377,13 +454,17 @@ test('MJ seul habilité, vue privée, aucun rôle actif ni point, départ après
     assert.equal(project(room, g, '1').reveal, undefined)
     assert.equal(g.secret.other, near ? 'Saturne' : '')
     assert.ok(!r.order.includes('0'))
+    assert.ok(!act(room, g, '0', { type: 'ready' }))
     for (const id of r.order) act(room, g, id, { type: 'ready' })
     assert.ok(!act(room, g, '0', { type: 'request' }))
+    assert.ok(!act(room, g, '0', { type: 'clue', value: 'cosmos' }))
     assert.ok(withdraw(room, g, room.players[0]))
     assert.equal(r.phase, 'clues')
     assert.ok(act(room, g, '0', { type: 'return' }))
     assert.ok(!r.back)
     for (const id of r.order.slice(0, 2)) act(room, g, id, { type: 'request' })
+    assert.equal(r.phase, 'vote')
+    assert.ok(!act(room, g, '0', { type: 'vote', value: spy }))
     for (const id of r.order) act(room, g, id, { type: 'vote', value: spy })
     tick(room, g, r.deadline)
     act(room, g, spy, { type: 'guess', value: 'raté' })
@@ -391,6 +472,8 @@ test('MJ seul habilité, vue privée, aucun rôle actif ni point, départ après
     assert.equal(r.gains?.['0'], undefined)
   }
   assert.throws(() => setup(3, { master: '0' }))
+  assert.throws(() => setup(4, { master: '0', white: true }))
+  assert.throws(() => setup(4, { master: '0' }, ''))
 })
 test('vote de retour anonyme, refus définitif, égalité et silence, reprise du chrono', () => {
   for (const responses of [[false], [false, true], [], [true]]) {

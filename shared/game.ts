@@ -1,4 +1,4 @@
-import { matchesWord, validPairs, type Book, type Pair } from './words.js'
+import { masterListError, matchesWord, validPairs, type Book, type Pair } from './words.js'
 export { normalize, type Book } from './words.js'
 export type Profile = { name: string; color: number }
 export type Player = Profile & {
@@ -48,7 +48,7 @@ export function defaults(book: Book): Settings {
     categories: book.categories.map((c) => c.nom),
   }
 }
-export function validSettings(s: Settings, book: Book) {
+export function validSettings(s: Settings, book: Book, online = false) {
   return (
     s &&
     typeof s.lastChance === 'boolean' &&
@@ -61,7 +61,9 @@ export function validSettings(s: Settings, book: Book) {
     s.points.length === 4 &&
     s.points.every((x) => Number.isInteger(x) && x >= 0 && x <= 10) &&
     Array.isArray(s.categories) &&
-    validPairs(s.customPairs, book) &&
+    (online
+      ? Array.isArray(s.customPairs) && s.customPairs.length === 0
+      : validPairs(s.customPairs, book)) &&
     (s.categories.length > 0 || s.customPairs.length > 0) &&
     new Set(s.categories).size === s.categories.length &&
     s.categories.every((x) => book.categories.some((c) => c.nom === x))
@@ -110,6 +112,7 @@ export type Secret = { spy: string; white?: string; word: string; other: string 
 export type Game = {
   round: Round
   secret: Secret
+  previous?: string
   ballots: Record<string, string>
   queue: string[]
   decisions: Record<string, boolean>
@@ -147,7 +150,7 @@ export type Action =
       type: 'ready' | 'request' | 'next' | 'start' | 'lobby' | 'leave' | 'back' | 'return' | 'skip'
     }
   | { type: 'approve'; value: boolean }
-  | { type: 'choose'; word: string; other: string }
+  | { type: 'choose'; pairs: Pair[] }
   | { type: 'clue' | 'guess' | 'vote'; value: string }
   | { type: 'ban'; value: string }
   | { type: 'settings'; settings: Settings }
@@ -172,6 +175,13 @@ function drawRoles(ids: string[], white: boolean) {
     others = ids.filter((id) => id !== spy)
   return { spy, white: white ? others[Math.floor(Math.random() * others.length)] : undefined }
 }
+function drawPair(pairs: Pair[], previous?: string) {
+  const fresh = previous
+    ? pairs.filter((pair) => !pair.some((word) => matchesWord(previous, word)))
+    : pairs
+  const list = fresh.length ? fresh : pairs
+  return list[Math.floor(Math.random() * list.length)]
+}
 export function start(room: Room, book: Book, previous?: string): Game {
   const s = room.settings
   const ids = room.players
@@ -180,7 +190,7 @@ export function start(room: Room, book: Book, previous?: string): Game {
   if (
     ids.length < (s.white ? 4 : 3) ||
     ids.length > 8 ||
-    !validSettings(s, book) ||
+    !validSettings(s, book, !!room.code) ||
     (s.master &&
       (!room.code || !room.players.some((p) => p.id === s.master && !p.away && !p.waiting)))
   )
@@ -196,10 +206,7 @@ export function start(room: Room, book: Book, previous?: string): Game {
     other: '',
   }
   if (!s.master) {
-    const pairs = pool(s, book),
-      fresh = pairs.filter((p) => !previous || !p.some((w) => matchesWord(previous, w)))
-    const list = fresh.length ? fresh : pairs,
-      pair = list[random(list.length)],
+    const pair = drawPair(pool(s, book), previous),
       i = random(2)
     secret.word = pair[i]
     secret.other = s.near ? pair[1 - i] : ''
@@ -222,9 +229,19 @@ export function start(room: Room, book: Book, previous?: string): Game {
     skips: [],
   }
   room.round = round
-  return { round, secret, ballots: {}, queue: [], denied: [], decisions: {}, cuts: {}, bonus: true }
+  return {
+    round,
+    secret,
+    previous,
+    ballots: {},
+    queue: [],
+    denied: [],
+    decisions: {},
+    cuts: {},
+    bonus: true,
+  }
 }
-export const cardFor = (game: Game, id: string) =>
+export const cardFor = (game: Pick<Game, 'secret'>, id: string) =>
   game.secret.white === id ? '' : game.secret.spy === id ? game.secret.other : game.secret.word
 export function project(room: Room, game: Game | undefined, me: string): View {
   const member = room.players.find((p) => p.id === me)
@@ -259,10 +276,10 @@ export function project(room: Room, game: Game | undefined, me: string): View {
     answered:
       visible && r?.back && r.alive.includes(me) ? Object.hasOwn(game!.decisions, me) : undefined,
     skipping: visible ? r?.skips.includes(me) : undefined,
-    customCount: room.settings.master ? 0 : room.settings.customPairs.length,
+    customCount: room.code ? 0 : room.settings.customPairs.length,
     settings: {
       ...room.settings,
-      customPairs: !game && me === room.players[0]?.id ? room.settings.customPairs : [],
+      customPairs: !room.code && !game ? room.settings.customPairs : [],
     },
     card:
       visible && participant && !ended && r?.phase !== 'choose' && game
@@ -602,16 +619,9 @@ function perform(room: Room, g: Game, id: string, a: Action, now: number) {
   }
   if (r.back) return false
   if (r.phase === 'choose' && id === s.master && a.type === 'choose') {
-    const valid = (w: string) =>
-      typeof w === 'string' &&
-      w.trim() === w &&
-      w.length >= 2 &&
-      w.length <= 30 &&
-      /[\p{L}\p{N}]/u.test(w) &&
-      !/[\p{Cc}\p{Cf}]/u.test(w)
-    if (!valid(a.word) || (s.near && (!valid(a.other) || matchesWord(a.other, a.word))))
-      return false
-    g.secret = { ...drawRoles(r.alive, s.white), word: a.word, other: s.near ? a.other : '' }
+    if (masterListError(a.pairs, s.near)) return false
+    const [word, other] = drawPair(a.pairs, g.previous)
+    g.secret = { ...drawRoles(r.alive, s.white), word, other }
     r.phase = 'deal'
     return true
   }

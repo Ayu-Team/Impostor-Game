@@ -1,6 +1,6 @@
 const fallback = new Map<string, string>()
 export function saved(key: string, value?: string | null): string | null {
-  const tab = key === 'ticket'
+  const tab = key === 'ticket' || key.startsWith('imposteur.mj.')
   try {
     const store = tab ? sessionStorage : localStorage
     if (value === undefined) return store.getItem(key)

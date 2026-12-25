@@ -18,9 +18,10 @@ function event<T>(s: Socket, name: string, accept: (value: T) => boolean = () =>
     })
   })
 }
-test('salon privé, hôte, vocal, reconnexion, expiration et transfert du salon', async (t) => {
+test('salon privé sans MJ, dictionnaire seul, vocal, reconnexion et transfert du salon', async (t) => {
   const http = createServer()
-  const server = attach(http, JSON.parse(readFileSync('public/data/mots.json', 'utf8')), 700)
+  const book = JSON.parse(readFileSync('public/data/mots.json', 'utf8'))
+  const server = attach(http, book, 700)
   await new Promise<void>((resolve) => http.listen(0, '127.0.0.1', resolve))
   const addr = http.address()
   assert.ok(addr && typeof addr !== 'string')
@@ -51,24 +52,29 @@ test('salon privé, hôte, vocal, reconnexion, expiration et transfert du salon'
   assert.equal(v.players.length, 3)
   guest.emit('act', { type: 'start' })
   assert.match(await event<string>(guest, 'notice'), /impossible/)
-  const customPairs = [['Lune', 'Soleil']]
-  const settings = { ...v.settings, written: false, categories: [], customPairs }
+  const settings = { ...v.settings, written: false, categories: [book.categories[0].nom] }
   guest.emit('act', { type: 'settings', settings })
   assert.match(await event<string>(guest, 'notice'), /impossible/)
-  host.emit('act', { type: 'settings', settings: { ...settings, customPairs: [['Lune', 'lune']] } })
-  assert.match(await event<string>(host, 'notice'), /options/)
-  const guestLobby = event<View>(guest, 'view', (v) => v.customCount === 1)
+  // Trois personnes connectées dans un salon de huit places ne suffisent pas pour un MJ.
+  for (const invalid of [{ master: v.me }, { customPairs: [['Lune', 'Soleil']] }]) {
+    host.emit('act', { type: 'settings', settings: { ...settings, ...invalid } })
+    assert.ok(await event<string>(host, 'notice'))
+  }
+  const guestLobby = event<View>(guest, 'view', (v) => !v.settings.written)
   host.emit('act', { type: 'settings', settings })
   const hostLobby = await event<View>(host, 'view', (v) => !v.settings.written)
-  assert.deepEqual(hostLobby.settings.customPairs, customPairs)
-  assert.doesNotMatch(JSON.stringify(await guestLobby), /Lune|Soleil/)
+  for (const lobby of [hostLobby, await guestLobby]) {
+    assert.equal(lobby.settings.master, '')
+    assert.deepEqual(lobby.settings.customPairs, [])
+    assert.doesNotMatch(JSON.stringify(lobby), /Lune|Soleil/)
+  }
 
   host.emit('act', { type: 'start' })
   const start = await event<View>(third, 'view', (v) => v.round?.phase === 'deal')
   assert.equal(start.reveal, undefined)
   assert.ok(start.card)
-  assert.ok(customPairs[0].includes(start.card))
-  assert.ok(!JSON.stringify(start).includes(customPairs[0].find((word) => word !== start.card)!))
+  assert.ok(book.categories[0].paires.flat().includes(start.card))
+  assert.doesNotMatch(JSON.stringify(start), /Lune|Soleil/)
   for (const s of clients) {
     s.emit('act', { type: 'ready' })
     const ready = await event<View>(
@@ -101,7 +107,6 @@ test('salon privé, hôte, vocal, reconnexion, expiration et transfert du salon'
   back.emit('act', { type: 'lobby' })
   const lobby = await event<View>(back, 'view', (v) => !v.round)
   assert.equal(lobby.players[0].id, restored.me)
-  assert.equal(lobby.customCount, 0)
   assert.deepEqual(lobby.settings.customPairs, [])
   assert.ok(lobby.settings.categories.length)
   assert.equal(lobby.round, undefined)
